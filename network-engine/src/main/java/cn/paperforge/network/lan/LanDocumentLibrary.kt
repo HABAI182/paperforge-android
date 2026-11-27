@@ -27,6 +27,24 @@ internal class LanDocumentLibrary(private val context: Context) {
             else null
         } ?: throw java.io.FileNotFoundException("文档已移除")
 
+    /**
+     * Starts (or reports) the phone-side build of a document's PDF without waiting for it: `state` is preparing
+     * (`percent`, `pages`), ready (`bytes`) or failed (`error`). The provider shares one build per document.
+     */
+    fun prepare(id: String): JSONObject {
+        val bundle =
+            context.contentResolver.call(root, "preparePdf", id, null)
+                ?: throw java.io.FileNotFoundException("文档已移除")
+        return JSONObject().apply {
+            put("id", id)
+            put("state", bundle.getString("state", "failed"))
+            if (bundle.containsKey("percent")) put("percent", bundle.getInt("percent"))
+            if (bundle.containsKey("pages")) put("pages", bundle.getInt("pages"))
+            if (bundle.containsKey("bytes")) put("bytes", bundle.getLong("bytes"))
+            bundle.getString("error")?.let { put("error", it) }
+        }
+    }
+
     fun previewUri(id: String, page: Int): Uri =
         root.buildUpon().appendPath(id).appendPath("preview").appendPath(page.toString()).build()
 

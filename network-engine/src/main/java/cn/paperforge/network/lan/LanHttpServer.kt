@@ -60,6 +60,11 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
         )
     private val connections = ConcurrentHashMap<Socket, String>()
     private val itemLocks = ConcurrentHashMap<String, Any>()
+
+    /** "下载所选" as one file: built from finished PDFs only, kept for its peer for an hour. */
+    private class LibraryZip(val peer: String, val file: File, val name: String, val made: Long)
+
+    private val zips = ConcurrentHashMap<String, LibraryZip>()
     private var closed = false
     private var failedPairs = 0
     private var pairWindow = System.currentTimeMillis()
@@ -341,8 +346,30 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                 )
                 return
             }
+            if (
+                path.startsWith("/api/library/") &&
+                    path.endsWith("/prepare") &&
+                    request.method == "POST"
+            ) {
+                // Answers at once; the provider builds on its own thread, so covers and state never queue behind it.
+                json(output, library.prepare(path.removePrefix("/api/library/").removeSuffix("/prepare")))
+                return
+            }
+            if (path == "/api/library-zip" && request.method == "POST") {
+                json(output, libraryZip(peer.id, request.json().getJSONArray("ids"), library))
+                return
+            }
             if (path.startsWith("/api/library/") && request.method == "GET") {
                 json(output, library.info(path.substringAfterLast('/')))
+                return
+            }
+            if (path.startsWith("/library-zip/") && request.method == "GET") {
+                val zip =
+                    zips[path.substringAfterLast('/')]?.takeIf { it.peer == peer.id && it.file.isFile }
+                        ?: throw HttpFailure(404, "压缩包已过期，请重新下载所选")
+                FileInputStream(zip.file).use { source ->
+                    sendFile(output, fields, source, zip.file.length(), "application/zip", zip.name)
+                }
                 return
             }
             if (path.startsWith("/library/") && request.method == "GET") {
@@ -357,50 +384,16 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                         library.previewUri(id, parts.getOrNull(3)?.toIntOrNull() ?: 0)
                     else library.uri(id, cover)
                 context.contentResolver.openFileDescriptor(resource, "r")?.use { fd ->
-                    val total = fd.statSize
-                    val range = fields["range"]
-                    val match =
-                        range?.let {
-                            Regex("bytes=(\\d+)-(\\d*)").matchEntire(it)
-                                ?: throw HttpFailure(416, "范围不正确")
-                        }
-                    val start = match?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                    val end =
-                        match?.groupValues?.get(2)?.toLongOrNull()?.coerceAtMost(total - 1)
-                            ?: (total - 1)
-                    if (total <= 0 || start < 0 || start > end || start >= total)
-                        throw HttpFailure(416, "范围不正确")
-                    val extra = mutableMapOf("Accept-Ranges" to "bytes")
-                    if (!cover)
-                        extra["Content-Disposition"] =
-                            "attachment; filename*=UTF-8''" +
-                                URLEncoder.encode(name, "UTF-8").replace("+", "%20")
-                    if (range != null) extra["Content-Range"] = "bytes $start-$end/$total"
-                    headers(
-                        output,
-                        if (range == null) 200 else 206,
-                        end - start + 1,
-                        if (cover) "image/jpeg" else "application/pdf",
-                        extra,
-                    )
-                    java.io.FileInputStream(fd.fileDescriptor).use { source ->
-                        source.channel.position(start)
-                        val buffer = ByteArray(65536)
-                        var remaining = end - start + 1
-                        while (remaining > 0) {
-                            val n =
-                                source.read(
-                                    buffer,
-                                    0,
-                                    minOf(buffer.size.toLong(), remaining).toInt(),
-                                )
-                            if (n < 0) throw EOFException()
-                            output.write(buffer, 0, n)
-                            remaining -= n
-                            lastActivity = System.currentTimeMillis()
-                        }
+                    FileInputStream(fd.fileDescriptor).use { source ->
+                        sendFile(
+                            output,
+                            fields,
+                            source,
+                            fd.statSize,
+                            if (cover) "image/jpeg" else "application/pdf",
+                            if (cover) null else name,
+                        )
                     }
-                    output.flush()
                 } ?: throw HttpFailure(404, "无法打开文档")
                 return
             }
@@ -684,6 +677,82 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
         }
     }
 
+    /** Streams [source] (with Range support) as a download named [name], or inline when [name] is null. */
+    private fun sendFile(
+        output: OutputStream,
+        fields: Map<String, String>,
+        source: FileInputStream,
+        total: Long,
+        type: String,
+        name: String?,
+    ) {
+        val range = fields["range"]
+        val match =
+            range?.let { Regex("bytes=(\\d+)-(\\d*)").matchEntire(it) ?: throw HttpFailure(416, "范围不正确") }
+        val start = match?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val end = match?.groupValues?.get(2)?.toLongOrNull()?.coerceAtMost(total - 1) ?: (total - 1)
+        if (total <= 0 || start < 0 || start > end || start >= total) throw HttpFailure(416, "范围不正确")
+        val extra = mutableMapOf("Accept-Ranges" to "bytes")
+        if (name != null)
+            extra["Content-Disposition"] =
+                "attachment; filename*=UTF-8''" + URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        if (range != null) extra["Content-Range"] = "bytes $start-$end/$total"
+        headers(output, if (range == null) 200 else 206, end - start + 1, type, extra)
+        source.channel.position(start)
+        val buffer = ByteArray(65536)
+        var remaining = end - start + 1
+        while (remaining > 0) {
+            val n = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (n < 0) throw EOFException()
+            output.write(buffer, 0, n)
+            remaining -= n
+            lastActivity = System.currentTimeMillis()
+        }
+        output.flush()
+    }
+
+    /**
+     * Packs finished PDFs into one stored (uncompressed: the pages are JPEGs already) ZIP, so a browser gets a
+     * single download instead of blocking a burst of them. Every id must be prepared first.
+     */
+    private fun libraryZip(peer: String, ids: JSONArray, library: LanDocumentLibrary): JSONObject {
+        if (ids.length() !in 1..200) throw HttpFailure(400, "请选择 1 到 200 份文档")
+        val now = System.currentTimeMillis()
+        zips.entries.removeIf { (_, zip) ->
+            (zip.peer == peer || now - zip.made > 3_600_000).also { if (it) zip.file.delete() }
+        }
+        val folder = File(context.cacheDir, "lan-zip").apply { mkdirs() }
+        folder.listFiles()?.filter { file -> zips.values.none { it.file == file } }?.forEach { it.delete() }
+        val token = LanLedger.randomToken()
+        val file = File(folder, "$token.zip")
+        val used = mutableSetOf<String>()
+        try {
+            java.util.zip.ZipOutputStream(BufferedOutputStream(FileOutputStream(file), 262144)).use { zip ->
+                zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+                for (i in 0 until ids.length()) {
+                    val id = ids.getString(i)
+                    if (library.prepare(id).getString("state") != "ready")
+                        throw HttpFailure(409, "文档仍在生成，请稍后重试")
+                    val base = library.name(id).replace('/', '_')
+                    var entry = base
+                    var copy = 2
+                    while (!used.add(entry.lowercase())) entry = "${base.substringBeforeLast('.')} (${copy++}).pdf"
+                    zip.putNextEntry(java.util.zip.ZipEntry(entry))
+                    context.contentResolver.openInputStream(library.uri(id))?.use { it.copyTo(zip, 262144) }
+                        ?: throw HttpFailure(404, "无法打开文档")
+                    zip.closeEntry()
+                    lastActivity = System.currentTimeMillis()
+                }
+            }
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        val name = "PaperForge-${ids.length()}份文档.zip"
+        zips[token] = LibraryZip(peer, file, name, now)
+        return JSONObject().put("token", token).put("name", name).put("bytes", file.length())
+    }
+
     fun pause(id: String) {
         ledger.item(id)?.let {
             ledger.progress(
@@ -707,6 +776,8 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
         socket.close()
         connections.keys.forEach { runCatching { it.close() } }
         pool.shutdownNow()
+        zips.values.forEach { it.file.delete() }
+        zips.clear()
         ledger.recoverActive()
     }
 }
