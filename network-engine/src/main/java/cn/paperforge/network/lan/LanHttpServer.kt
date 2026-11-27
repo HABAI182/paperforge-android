@@ -528,12 +528,17 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                         FileOutputStream(file, true).use { destination ->
                             var remaining = request.length
                             val buffer = ByteArray(65536)
+                            // A pause on the phone or a revoked browser stops the piece within 1 MiB.
+                            var unchecked = Long.MAX_VALUE
                             while (remaining > 0) {
-                                if (
-                                    ledger.item(id)?.state in setOf("HELD", "CANCELLED") ||
-                                        ledger.peers.value.none { it.id == peer.id }
-                                )
-                                    throw IOException("传输已暂停")
+                                if (unchecked >= 1048576) {
+                                    if (
+                                        ledger.item(id)?.state in setOf("HELD", "CANCELLED") ||
+                                            ledger.peers.value.none { it.id == peer.id }
+                                    )
+                                        throw IOException("传输已暂停")
+                                    unchecked = 0
+                                }
                                 val n =
                                     input.read(
                                         buffer,
@@ -543,6 +548,7 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                                 if (n < 0) throw EOFException()
                                 destination.write(buffer, 0, n)
                                 remaining -= n
+                                unchecked += n
                                 lastActivity = System.currentTimeMillis()
                             }
                             destination.fd.sync()
