@@ -71,3 +71,5 @@ For building and testing, see [docs/INSTALL.md](docs/INSTALL.md), [architecture]
 ## Licence and attribution
 
 PaperForge's own code is released under the [GNU AGPL-3.0-or-later](LICENSE), which matches the bundled MuPDF. Third-party components, models and their licences are listed in [LICENSE_NOTICES.md](LICENSE_NOTICES.md).
+
+Storing black-and-white pages as CCITT G4 in PDFs and saving files received over the LAN to Downloads/PaperForge follow ideas from the open-source scanner [FairScan](https://github.com/pynicolas/FairScan) (GPL-3.0-or-later, The FairScan authors). PaperForge's implementation is its own; no FairScan source code was copied.

@@ -64,3 +64,5 @@ PaperForge 是一款开源的 Android 文档扫描与 PDF 工作台：拍照扫�
 ## 许可与致谢
 
 PaperForge 自有代码以 [GNU AGPL-3.0-or-later](LICENSE) 发布（与内置的 MuPDF 许可一致）。第三方组件、模型与各自许可见 [LICENSE_NOTICES.md](LICENSE_NOTICES.md)。
+
+黑白页以 CCITT G4 存入 PDF、局域网收到的文件存入“下载/PaperForge”等做法，参考了开源扫描应用 [FairScan](https://github.com/pynicolas/FairScan)（GPL-3.0-or-later，The FairScan authors）的设计思路，代码均为 PaperForge 自行编写，未复制其源代码。
