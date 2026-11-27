@@ -23,7 +23,8 @@ object PdfImageEncoder {
     // 3: quality applies to every lossy page (练习册 pages used to switch to lossless at quality 80 and above, so the
     // slider did nothing there); lossless is its own choice; grey pages are stored as one channel; grey 练习册 pages
     // are compressed by reducing tone levels instead of JPEG. 4: pages are enhanced at full size, then downscaled.
-    const val VERSION = "scan-image-codec-4"
+    // 5: 黑白 pages are CCITT G4 instead of 1-bit Flate (the same pixels, about half the bytes).
+    const val VERSION = "scan-image-codec-5"
 
     /**
      * One page image.
@@ -34,7 +35,7 @@ object PdfImageEncoder {
      *   around thin lines, so this is the lossy compression that suits them: fewer levels, smaller file, edges intact.
      *   At 95 and above every level is kept (exact).
      * - Any other page: JPEG at [quality], one channel when the page has no colour.
-     * - 黑白 (BW) pages are 1-bit Flate either way: they are already two-tone.
+     * - 黑白 (BW) pages are 1-bit CCITT G4 either way (lossless): they are already two-tone.
      */
     fun scan(
         doc: PDDocument,
@@ -227,7 +228,39 @@ object PdfImageEncoder {
         return jfifDpi(bytes, dpi)
     }
 
+    /**
+     * A two-tone page as CCITT G4 (/CCITTFaxDecode, K -1), the way scanners store black-and-white pages: the same
+     * pixels as 1-bit Flate (grey >= 128 is white), about half the size on text. `bwCcittG4` 0 restores Flate.
+     */
     private fun binary(doc: PDDocument, bitmap: Bitmap): PDImageXObject {
+        if (ScanConfig.int("bwCcittG4", 1) != 0) {
+            val width = bitmap.width
+            val pixels = IntArray(width)
+            val data =
+                CcittG4.encode(width, bitmap.height) { y, black ->
+                    bitmap.getPixels(pixels, 0, width, 0, y, width, 1)
+                    for (x in 0 until width) black[x] = Color.red(pixels[x]) < 128
+                }
+            return PDImageXObject(
+                    doc,
+                    ByteArrayInputStream(data),
+                    COSName.CCITTFAX_DECODE,
+                    width,
+                    bitmap.height,
+                    1,
+                    PDDeviceGray.INSTANCE,
+                )
+                .also { image ->
+                    image.cosObject.setItem(
+                        COSName.DECODE_PARMS,
+                        com.tom_roush.pdfbox.cos.COSDictionary().apply {
+                            setInt(COSName.K, -1)
+                            setInt(COSName.COLUMNS, width)
+                            setInt(COSName.ROWS, bitmap.height)
+                        },
+                    )
+                }
+        }
         val width = bitmap.width
         val stride = (width + 7) / 8
         val row = IntArray(width)
