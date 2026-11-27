@@ -160,7 +160,22 @@ class LanTransferTest {
                 offset = end
             }
             assertEquals("READY", ledger.item(id)!!.state)
-            assertEquals(hash, LanLedger.hash(ledger.file(id)))
+            assertEquals(hash, ledger.openRead(id).use { LanLedger.hash(it) })
+
+            // One copy, in 下载/PaperForge on Android 10+: the private payload is gone, the public file is whole.
+            ledger.item(id)!!.let { done ->
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    assertTrue(done.saved, done.saved.startsWith("content://"))
+                    assertFalse(ledger.file(done.id).exists())
+                    context.contentResolver
+                        .query(android.net.Uri.parse(done.saved), arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.provider.MediaStore.MediaColumns.SIZE), null, null, null)!!
+                        .use { c ->
+                            assertTrue(c.moveToFirst())
+                            assertEquals("Download/PaperForge/", c.getString(0))
+                            assertEquals(done.total, c.getLong(1))
+                        }
+                }
+            }
             val a = request("/download/${outgoing.id}", range = "bytes=0-${checkpoint-1}")
             val b = request("/download/${outgoing.id}", range = "bytes=$checkpoint-")
             assertEquals(206, a.code)
@@ -186,7 +201,7 @@ class LanTransferTest {
         } finally {
             proof.resolve("requests.json").writeText(org.json.JSONArray(requests).toString(2))
             server.close()
-            created.forEach(ledger::remove)
+            created.forEach { ledger.remove(it, deleteSaved = true) }
             original.delete()
             ledger.peers.value.filter { it.name == "局域网集中样本" }.forEach { ledger.revoke(it.id) }
         }

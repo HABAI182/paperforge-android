@@ -82,7 +82,22 @@ class LanBrowserTest {
                 ) Thread.sleep(100)
                 val row = ledger.items.value.first { it.id !in before && it.name == "浏览器样本.bin" }
                 assertEquals("READY", row.state)
-                assertEquals(expected, LanLedger.hash(ledger.file(row.id)))
+                assertEquals(expected, ledger.openRead(row.id).use { LanLedger.hash(it) })
+
+                // One copy, in 下载/PaperForge on Android 10+: the private payload is gone, the public file is whole.
+                ledger.item(row.id)!!.let { done ->
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        assertTrue(done.saved, done.saved.startsWith("content://"))
+                        assertFalse(ledger.file(done.id).exists())
+                        context.contentResolver
+                            .query(android.net.Uri.parse(done.saved), arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.provider.MediaStore.MediaColumns.SIZE), null, null, null)!!
+                            .use { c ->
+                                assertTrue(c.moveToFirst())
+                                assertEquals("Download/PaperForge/", c.getString(0))
+                                assertEquals(done.total, c.getLong(1))
+                            }
+                    }
+                }
                 assertTrue(
                     js("document.getElementById('upload-queue').textContent").contains("手机已接收并核对")
                 )
@@ -110,7 +125,7 @@ class LanBrowserTest {
             } finally {
                 scenario.onActivity { view?.destroy() }
                 server.close()
-                ledger.items.value.filter { it.id !in before }.forEach { ledger.remove(it.id) }
+                ledger.items.value.filter { it.id !in before }.forEach { ledger.remove(it.id, deleteSaved = true) }
                 ledger.peers.value.filter { it.id !in peersBefore }.forEach { ledger.revoke(it.id) }
             }
         }

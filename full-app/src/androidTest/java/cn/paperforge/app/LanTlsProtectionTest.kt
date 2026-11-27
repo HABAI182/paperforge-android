@@ -245,7 +245,7 @@ class LanTlsProtectionTest {
                             .contains("SECRET document body")
                     )
                 }
-                assertEquals(LanLedger.digest(bytes), LanLedger.hash(ledger.file(id)))
+                assertEquals(LanLedger.digest(bytes), ledger.openRead(id).use { LanLedger.hash(it) })
             }
             WireProxy(server.port, true).use { proxy ->
                 assertTrue(
@@ -286,7 +286,7 @@ class LanTlsProtectionTest {
                 .writeText(proof.toString(2))
         } finally {
             server.close()
-            created.forEach(ledger::remove)
+            created.forEach { ledger.remove(it, deleteSaved = true) }
             peerId?.let(ledger::revoke)
         }
     }

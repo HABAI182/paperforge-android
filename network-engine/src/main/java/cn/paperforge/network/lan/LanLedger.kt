@@ -24,6 +24,8 @@ data class LanItem(
     val peer: String = "",
     val detail: String = "",
     val created: Long = System.currentTimeMillis(),
+    /** A received file moved to the public Downloads/PaperForge folder: its MediaStore uri. The private copy is gone. */
+    val saved: String = "",
 ) {
     fun json() =
         JSONObject()
@@ -38,6 +40,7 @@ data class LanItem(
             .put("peer", peer)
             .put("detail", detail)
             .put("created", created)
+            .put("saved", saved)
 
     companion object {
         fun decode(j: JSONObject) =
@@ -53,6 +56,7 @@ data class LanItem(
                 j.optString("peer"),
                 j.optString("detail"),
                 j.optLong("created"),
+                j.optString("saved"),
             )
     }
 }
@@ -115,6 +119,65 @@ class LanLedger private constructor(private val context: Context) {
 
     fun item(id: String) = items.value.firstOrNull { it.id == id }
 
+    /** Bytes of the received copy wherever it is: the private payload, or the saved public file. */
+    fun length(id: String): Long {
+        val row = item(id)
+        return if (row != null && row.saved.isNotEmpty()) row.total else file(id).length()
+    }
+
+    /** Opens the copy for reading, private or saved. */
+    fun openRead(id: String): android.os.ParcelFileDescriptor {
+        val row = item(id)
+        return if (row != null && row.saved.isNotEmpty())
+            context.contentResolver.openFileDescriptor(Uri.parse(row.saved), "r")
+                ?: throw java.io.FileNotFoundException("文件已删除")
+        else android.os.ParcelFileDescriptor.open(file(id), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    /**
+     * Android 10+: a verified received file moves to 下载/PaperForge, so it exists once, where file managers and
+     * other apps see it, and the user can delete it. Without that (Android 8-9, or MediaStore refusing) the
+     * private copy stays and 另存为 moves it. Returns whether it moved.
+     */
+    fun publish(id: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false
+        val row = item(id) ?: return false
+        if (row.direction != "IN" || row.saved.isNotEmpty()) return false
+        val source = file(id)
+        val resolver = context.contentResolver
+        val values =
+            android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, row.name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, row.mime.ifBlank { "application/octet-stream" })
+                put(
+                    android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_DOWNLOADS + "/" + PUBLIC_FOLDER,
+                )
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        val uri =
+            runCatching { resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) }.getOrNull()
+                ?: return false
+        try {
+            (resolver.openOutputStream(uri, "w") ?: error("无法写入下载目录")).use { out ->
+                source.inputStream().use { it.copyTo(out, 262144) }
+            }
+            resolver.update(
+                uri,
+                android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) },
+                null,
+                null,
+            )
+        } catch (e: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            return false
+        }
+        synchronized(this) { item(id)?.let { update(it.copy(saved = uri.toString())) } }
+        source.delete()
+        source.parentFile?.delete()
+        return true
+    }
+
     @Synchronized
     private fun save() {
         val json =
@@ -144,8 +207,12 @@ class LanLedger private constructor(private val context: Context) {
         update(row.copy(bytes = bytes, state = state, detail = detail))
     }
 
+    /** Drops the row and its private copy; [deleteSaved] also deletes the public file in 下载/PaperForge. */
     @Synchronized
-    fun remove(id: String) {
+    fun remove(id: String, deleteSaved: Boolean = false) {
+        item(id)?.saved?.takeIf { deleteSaved && it.isNotEmpty() }?.let { saved ->
+            runCatching { context.contentResolver.delete(Uri.parse(saved), null, null) }
+        }
         file(id).delete()
         items.value = items.value.filterNot { it.id == id }
         save()
@@ -157,7 +224,7 @@ class LanLedger private constructor(private val context: Context) {
             items.value.map { row ->
                 if (row.state in setOf("RECEIVING", "SENDING"))
                     row.copy(
-                        bytes = file(row.id).length().coerceAtMost(row.total),
+                        bytes = length(row.id).coerceAtMost(row.total),
                         state = "PAUSED",
                         detail = "传输已关闭，文件与断点保留",
                     )
@@ -287,6 +354,9 @@ class LanLedger private constructor(private val context: Context) {
         }
 
     companion object {
+        /** Received files go to Download/<this> on Android 10+. */
+        const val PUBLIC_FOLDER = "PaperForge"
+
         @Volatile private var instance: LanLedger? = null
 
         fun get(context: Context) =
@@ -310,9 +380,15 @@ class LanLedger private constructor(private val context: Context) {
 
         fun digest(bytes: ByteArray) = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
-        fun hash(file: File): String {
+        fun hash(file: File): String = file.inputStream().use { hash(it) }
+
+        /** The received copy's hash wherever it lives (see [openRead]). */
+        fun hash(fd: android.os.ParcelFileDescriptor): String =
+            java.io.FileInputStream(fd.fileDescriptor).use { hash(it) }
+
+        fun hash(input: java.io.InputStream): String {
             val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { stream ->
+            input.let { stream ->
                 val data = ByteArray(65536)
                 while (true) {
                     val n = stream.read(data)

@@ -121,9 +121,9 @@ private fun LanScreen(back: () -> Unit) {
                     .put("mime", item.mime)
                     .put("bytes", item.total)
                     .put("modified", item.created)
-                    .put("pages", LanFilePreview.pages(ledger.file(item.id), item.mime))
+                    .put("pages", LanFilePreview.pages({ ledger.openRead(item.id) }, item.mime))
             },
-            { page -> LanFilePreview.render(ledger.file(item.id), item.mime, page) },
+            { page -> LanFilePreview.render({ ledger.openRead(item.id) }, item.mime, page) },
             { previewItem = null },
         )
     }
@@ -139,10 +139,16 @@ private fun LanScreen(back: () -> Unit) {
                     try {
                         withContext(Dispatchers.IO) {
                             context.contentResolver.openOutputStream(uri)?.use { out ->
-                                ledger.file(row.id).inputStream().use { it.copyTo(out) }
+                                ledger.openRead(row.id).use { fd ->
+                                    java.io.FileInputStream(fd.fileDescriptor).use { it.copyTo(out, 262144) }
+                                }
                             } ?: error("无法写入所选位置")
+                            // Saved where the user chose: the transfer copy goes, so the file exists once.
+                            if (row.saved.isEmpty()) ledger.remove(row.id)
                         }
-                        LanSession.message.value = "已保存 ${row.name}"
+                        LanSession.message.value =
+                            if (row.saved.isEmpty()) "已保存 ${row.name}，手机内的传输副本已删除"
+                            else "已另存 ${row.name}"
                     } catch (e: Exception) {
                         LanSession.message.value = e.message ?: "保存未完成"
                     }
@@ -196,13 +202,60 @@ private fun LanScreen(back: () -> Unit) {
                         }
                     }
         }
-    fun uri(row: LanItem) =
-        FileProvider.getUriForFile(
-            context,
-            NetworkFiles.authority(context),
-            ledger.file(row.id),
-            row.name,
+    fun uri(row: LanItem): Uri =
+        if (row.saved.isNotEmpty()) Uri.parse(row.saved)
+        else
+            FileProvider.getUriForFile(
+                context,
+                NetworkFiles.authority(context),
+                ledger.file(row.id),
+                row.name,
+            )
+    fun open(row: LanItem) {
+        try {
+            context.startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri(row), row.mime.ifBlank { "*/*" })
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    "打开 ${row.name}",
+                )
+            )
+        } catch (e: Exception) {
+            LanSession.message.value = e.message ?: "没有可以打开此文件的应用"
+        }
+    }
+    var deleting by remember { mutableStateOf<LanItem?>(null) }
+    deleting?.let { row ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("删除 ${row.name}？") },
+            text = {
+                Text(
+                    if (row.saved.isNotEmpty()) "将从 下载/${LanLedger.PUBLIC_FOLDER} 删除这个文件，无法恢复。"
+                    else "将删除手机上收到的这份文件，无法恢复。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = null
+                        scope.launch(Dispatchers.IO) {
+                            server?.pause(row.id)
+                            ledger.remove(row.id, deleteSaved = true)
+                            LanSession.message.value = "已删除 ${row.name}"
+                        }
+                    }
+                ) {
+                    Text("删除")
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
         )
+    }
+    // Android 13+: progress and "已收到" notifications need the permission; transfer works without it.
+    val notifications =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     fun share(row: LanItem, main: Boolean) {
         try {
             if (main)
@@ -280,6 +333,12 @@ private fun LanScreen(back: () -> Unit) {
                                                 .putInt("port", value)
                                                 .putInt("idle", idle)
                                                 .apply()
+                                            if (
+                                                android.os.Build.VERSION.SDK_INT >= 33 &&
+                                                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                                                        PackageManager.PERMISSION_GRANTED
+                                            )
+                                                notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                                             try {
                                                 LanSession.start(context, value, idle)
                                             } catch (e: Exception) {
@@ -490,7 +549,7 @@ private fun LanScreen(back: () -> Unit) {
                             )
                             if (
                                 row.state in setOf("WAITING", "SENT", "READY", "HELD", "PAUSED") &&
-                                    ledger.file(row.id).length() == row.total
+                                    ledger.length(row.id) == row.total
                             )
                                 TextButton(onClick = { previewItem = row }) { Text("预览与详情") }
                         }
@@ -503,7 +562,8 @@ private fun LanScreen(back: () -> Unit) {
                                     "SENDING" -> "正在发送"
                                     "HELD" -> "已暂停"
                                     "PAUSED" -> "断点已保留"
-                                    "READY" -> "接收完成"
+                                    "READY" ->
+                                        if (row.saved.isNotEmpty()) "已存入 下载/${LanLedger.PUBLIC_FOLDER}" else "接收完成"
                                     "SENT" -> "已传输"
                                     else -> "未完成"
                                 }
@@ -524,19 +584,20 @@ private fun LanScreen(back: () -> Unit) {
                             )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (row.direction == "IN" && row.state == "READY") {
+                                TextButton(onClick = { open(row) }) { Text("打开") }
                                 if (row.mime == "application/pdf" || row.mime.startsWith("image/"))
                                     TextButton(onClick = { share(row, true) }) {
-                                        Text("在 PaperForge 打开")
+                                        Text("导入 PaperForge")
                                     }
+                                TextButton(onClick = { share(row, false) }) { Text("分享") }
                                 TextButton(
                                     onClick = {
                                         saving = row
                                         save.launch(row.name)
                                     }
                                 ) {
-                                    Text("另存为")
+                                    Text(if (row.saved.isEmpty()) "移到…" else "另存为")
                                 }
-                                TextButton(onClick = { share(row, false) }) { Text("分享") }
                             }
                             if (row.state == "HELD")
                                 TextButton(
@@ -566,7 +627,9 @@ private fun LanScreen(back: () -> Unit) {
                                 ) {
                                     Text("暂停")
                                 }
-                            if (row.state != "ADDING")
+                            if (row.direction == "IN" && row.state != "ADDING")
+                                TextButton(onClick = { deleting = row }) { Text("删除") }
+                            else if (row.state != "ADDING")
                                 TextButton(
                                     onClick = {
                                         scope.launch(Dispatchers.IO) {
@@ -583,7 +646,8 @@ private fun LanScreen(back: () -> Unit) {
             }
             item {
                 Text(
-                    "开启后，已配对设备可浏览和下载应用内文档。移除队列副本不会删除原件。",
+                    "开启后，已配对设备可浏览和下载应用内文档。收到的文件只保存一份：Android 10 起在 下载/${LanLedger.PUBLIC_FOLDER}，" +
+                        "可直接删除；更早的系统保存在应用内，可“移到…”所选位置。移除待发送副本不会删除原件。",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

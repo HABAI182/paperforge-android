@@ -409,9 +409,9 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                         (row.direction == "IN" && row.peer != peer.id)
                 )
                     throw HttpFailure(404, "文件不存在")
-                val file = ledger.file(row.id)
+                val open = { ledger.openRead(row.id) }
                 if (
-                    file.length() != row.total ||
+                    ledger.length(row.id) != row.total ||
                         row.state in setOf("ADDING", "RECEIVING", "FAILED", "CANCELLED")
                 )
                     throw HttpFailure(409, "文件尚未准备完成")
@@ -422,12 +422,12 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                             .put("title", row.name)
                             .put("bytes", row.total)
                             .put("modified", row.created)
-                            .put("pages", LanFilePreview.pages(file, row.mime)),
+                            .put("pages", LanFilePreview.pages(open, row.mime)),
                     )
                 } else {
                     val page = parts.getOrNull(2)?.toIntOrNull() ?: 0
                     val image =
-                        LanFilePreview.render(file, row.mime, page)
+                        LanFilePreview.render(open, row.mime, page)
                             ?: throw HttpFailure(415, "此格式请下载后查看")
                     try {
                         val bytes = ByteArrayOutputStream()
@@ -468,7 +468,7 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                                             it.peer == peer.id &&
                                             it.state != "CANCELLED"
                                     }
-                                    .map { it.copy(bytes = ledger.file(it.id).length()).json() }
+                                    .map { it.copy(bytes = ledger.length(it.id)).json() }
                             ),
                         ),
                 )
@@ -487,12 +487,9 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                 if (row.total == 0L && row.state != "READY") {
                     if (LanLedger.hash(ledger.file(row.id)) != row.sha256)
                         throw HttpFailure(409, "文件校验值不一致")
-                    ledger.progress(row.id, 0, "READY", "已接收并核对")
+                    ledger.progress(row.id, 0, "READY", receivedNote(row.id))
                 }
-                json(
-                    output,
-                    (ledger.item(row.id) ?: row).json().put("offset", ledger.file(row.id).length()),
-                )
+                json(output, (ledger.item(row.id) ?: row).json().put("offset", ledger.length(row.id)))
                 return
             }
             if (path.startsWith("/api/uploads/") && request.method == "PUT") {
@@ -555,21 +552,20 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
                                 ledger.item(id)?.state in setOf("HELD", "CANCELLED")
                         )
                             throw IOException("传输已暂停")
-                        val complete = file.length() == row.total
+                        val received = file.length()
+                        val complete = received == row.total
                         if (complete && LanLedger.hash(file) != row.sha256) {
-                            ledger.progress(id, file.length(), "FAILED", "校验未通过，请重新发送")
+                            ledger.progress(id, received, "FAILED", "校验未通过，请重新发送")
                             throw HttpFailure(409, "文件校验未通过")
                         }
+                        if (complete) ledger.progress(id, received, "RECEIVING", "正在存入 下载/${LanLedger.PUBLIC_FOLDER}")
                         ledger.progress(
                             id,
-                            file.length(),
+                            received,
                             if (complete) "READY" else "PAUSED",
-                            if (complete) "已接收并核对" else "断点已保存",
+                            if (complete) receivedNote(id) else "断点已保存",
                         )
-                        json(
-                            output,
-                            checkNotNull(ledger.item(id)).json().put("offset", file.length()),
-                        )
+                        json(output, checkNotNull(ledger.item(id)).json().put("offset", received))
                     } catch (e: IOException) {
                         val current = ledger.item(id)
                         if (
@@ -753,11 +749,15 @@ class LanHttpServer(private val context: Context, port: Int, bindAddress: String
         return JSONObject().put("token", token).put("name", name).put("bytes", file.length())
     }
 
+    /** Moves a verified upload to 下载/PaperForge where it can; says where the file now is. */
+    private fun receivedNote(id: String): String =
+        if (ledger.publish(id)) "已接收并核对，存入 下载/${LanLedger.PUBLIC_FOLDER}" else "已接收并核对"
+
     fun pause(id: String) {
         ledger.item(id)?.let {
             ledger.progress(
                 id,
-                if (it.direction == "IN") ledger.file(id).length() else it.bytes,
+                if (it.direction == "IN") ledger.length(id) else it.bytes,
                 "HELD",
                 "已在手机暂停，副本与断点保留",
             )
