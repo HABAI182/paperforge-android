@@ -139,7 +139,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 ) {
                     Text("存储空间与缓存")
                 }
-            if (visible("扫描 取景 相机 自动 裁边 纸张 定位 AI 模型 MobileNet PageNet DocQuad 照片 纸框 显示 模糊 亮度 稳定 等待 分析 间隔 JPEG 画质", "scan")) {
+            if (visible("扫描 取景 相机 自动 裁边 裁切 不裁切 全图 纸张 定位 AI 模型 MobileNet PageNet DocQuad 照片 纸框 显示 模糊 亮度 稳定 等待 分析 间隔 JPEG 画质", "scan")) {
                 PreferenceBlock("扫描与拍摄") {
                     SettingChoices(
                         "纸张定位",
@@ -164,6 +164,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         listOf("ISO" to "标准竖向纸面", "SOURCE" to "保持裁剪比例"),
                     )
                     SettingToggle("照片沿用取景纸框", "lockCrop", true)
+                    SettingToggle("默认不裁切（拍照与导入保留全图，不找纸边，自动拍摄暂停）", "keepFullFrame", false)
                     SettingToggle("显示纸边框", "showOutline", true)
                     SettingToggle("自动拍摄检查模糊与亮度", "strictQuality", false)
                     SettingSlider("自动拍摄最小纸张比例", "captureArea", 0.08f, 0.05f..0.4f, "%", 100f)

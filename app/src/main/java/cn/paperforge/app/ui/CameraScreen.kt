@@ -687,8 +687,12 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                                             // the photo's own edges as the captured
                                                             // photo gets, so the outline shown is the
                                                             // page that will be cut out.
+                                                            // 默认不裁切: no outline to find, so the
+                                                            // preview spends nothing on detection.
                                                             val detection =
-                                                                cn.paperforge.app.imaging.EdgeQuad
+                                                                if (UserSettings[SettingKeys.KeepFullFrame])
+                                                                    cn.paperforge.app.imaging.DetectionResult(null, 0f, "full-frame-setting")
+                                                                else cn.paperforge.app.imaging.EdgeQuad
                                                                     .liveSteady(upright)
                                                             val detected = detection.quad
                                                             val frameWidth = upright.cols()

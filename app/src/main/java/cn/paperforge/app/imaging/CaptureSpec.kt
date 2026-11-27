@@ -18,6 +18,8 @@ data class CapturePreset(
     val flatAspect: Float = .70710678f,
     /** The camera's 书本 mode: which page of a spread to keep ([BookPages.LEFT], RIGHT or BOTH); empty otherwise. */
     val book: String = "",
+    /** 默认不裁切 was on when this photo was taken or imported: keep the whole frame, detect nothing. */
+    val fullFrame: Boolean = false,
 ) {
     /**
      * The camera's mode rail stores its recipe in the shared settings. A gallery photo was not taken in
@@ -57,6 +59,7 @@ data class CapturePreset(
             .put("aiFinish", aiFinish)
             .put("flatAspect", flatAspect)
             .put("book", book)
+            .put("fullFrame", fullFrame)
 
     companion object {
         fun current(existing: PageRow? = null): CapturePreset {
@@ -81,6 +84,7 @@ data class CapturePreset(
                     UserSettings.string("bookPage", BookPages.BOTH)
                         .takeIf { it in setOf(BookPages.LEFT, BookPages.RIGHT, BookPages.BOTH) } ?: BookPages.BOTH
                 else "",
+                p.optBoolean("keepFullFrame", false),
             )
         }
 
@@ -96,6 +100,7 @@ data class CapturePreset(
                 j.optBoolean("aiFinish", false),
                 j.optDouble("flatAspect", .70710678).toFloat(),
                 j.optString("book", ""),
+                j.optBoolean("fullFrame", false),
             )
     }
 }

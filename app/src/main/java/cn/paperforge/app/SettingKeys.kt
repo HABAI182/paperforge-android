@@ -52,6 +52,11 @@ object SettingKeys {
     val AutoOrient = SettingKey.Bool("autoOrient", true)
     val FlatPaper = SettingKey.Text("flatPaper", "ISO", setOf("ISO", "SOURCE"))
     val LockCrop = SettingKey.Bool("lockCrop", true)
+    /**
+     * 默认不裁切: photos and imports keep the whole frame. No paper detection or flattening runs (faster); the page is
+     * still enhanced with its filter, and the crop editor can add a crop later.
+     */
+    val KeepFullFrame = SettingKey.Bool("keepFullFrame", false)
     val ShowOutline = SettingKey.Bool("showOutline", true)
     val StrictQuality = SettingKey.Bool("strictQuality", false)
     val CaptureArea = SettingKey.Number("captureArea", .08f, 0.05f..0.4f)
@@ -172,6 +177,7 @@ object SettingKeys {
             AutoOrient,
             FlatPaper,
             LockCrop,
+            KeepFullFrame,
             ShowOutline,
             StrictQuality,
             CaptureArea,

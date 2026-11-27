@@ -146,6 +146,7 @@ class SettingsProfiles(context: Context) {
                         "autoOrient",
                         "flatPaper",
                         "lockCrop",
+                        "keepFullFrame",
                         "showOutline",
                         "strictQuality",
                         "captureArea",

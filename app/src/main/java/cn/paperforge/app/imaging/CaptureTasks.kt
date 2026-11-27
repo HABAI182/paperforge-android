@@ -17,6 +17,9 @@ import org.json.JSONObject
 /**
  * Raw photos and task intent are durable before CameraX starts; workers never own the only copy.
  */
+/** The detection method of a page kept whole because 默认不裁切 is on: not a failed detection. */
+internal const val FULL_FRAME_METHOD = "full-frame-setting"
+
 object CaptureTasks {
     val decodeSlot = Mutex()
     val finishSlot = Mutex()
@@ -338,7 +341,8 @@ class CaptureProcessWorker(context: Context, params: WorkerParameters) :
                     // orientation check.
                     val startedAt = android.os.SystemClock.elapsedRealtime()
                     var result =
-                        CaptureTasks.decodeSlot.withLock {
+                        if (spec.preset.fullFrame) DetectionResult(null, 0f, FULL_FRAME_METHOD)
+                        else CaptureTasks.decodeSlot.withLock {
                             ScanProcessor.detectFile(
                                 file,
                                 spec.reference?.quad,
@@ -604,9 +608,13 @@ class CaptureProcessWorker(context: Context, params: WorkerParameters) :
                         val metadata = cropTurn?.processingMetadata ?: detected.processingMetadata
                         val turn = cropTurn?.rotation ?: 0
                         var flatTarget: String? = null
-                        var detail = if (result.quad == null) "未找到完整纸边，已保留全图" else "纸张已保存"
+                        val keptByChoice = result.method == FULL_FRAME_METHOD
+                        var detail =
+                            if (keptByChoice) "已按设置保留全图（未裁切）"
+                            else if (result.quad == null) "未找到完整纸边，已保留全图"
+                            else "纸张已保存"
                         var state =
-                            if (result.quad == null) LocalTaskState.PARTIAL
+                            if (result.quad == null && !keptByChoice) LocalTaskState.PARTIAL
                             else LocalTaskState.SUCCEEDED
                         if (
                             row.targetPageId != null &&
