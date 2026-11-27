@@ -3,6 +3,10 @@ package cn.paperforge.app.model
 import kotlin.math.*
 
 object CropGeometry {
+    /** The quad is the whole photo (within [tolerance] of each image corner): 不裁切. */
+    fun fullFrame(quad: Quad, tolerance: Float = .002f): Boolean =
+        quad.points.zip(Quad.Full.points).all { (a, b) -> abs(a.x - b.x) <= tolerance && abs(a.y - b.y) <= tolerance }
+
     fun hit(
         quad: Quad,
         width: Float,

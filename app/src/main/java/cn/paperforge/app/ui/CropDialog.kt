@@ -19,7 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -62,6 +65,11 @@ fun CropDialog(
             mutableStateOf(Quad.decode(page.corners).points)
         }
     var aspect by rememberSaveable(page.id) { mutableFloatStateOf(page.outputAspect) }
+    // The crop the 不裁切 toggle puts back when it is turned off again: the page's own crop to start with.
+    var cropBeforeFull by
+        rememberSaveable(page.id) {
+            mutableStateOf(page.corners.takeUnless { CropGeometry.fullFrame(Quad.decode(it)) })
+        }
     val touchExploration = rememberTouchExploration()
     var precise by rememberSaveable(page.id) { mutableStateOf(touchExploration) }
     LaunchedEffect(touchExploration) { if (touchExploration) precise = true }
@@ -128,7 +136,7 @@ fun CropDialog(
                         if (!embedded)
                             Text("沿纸边拖动四角或整边", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "拖动圆点或边线中点，手指可放在圆点旁边；放大镜会避开手指。松手后可用方向键逐步微调。",
+                            "拖动圆圈或边线中段，手指可放在圆圈旁边；圆圈中心就是角点，放大镜会避开手指。松手后可用方向键逐步微调。",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Box(
@@ -175,6 +183,8 @@ fun CropDialog(
                                                                 true
                                                             },
                                                             CustomAccessibilityAction("使用整张图片") {
+                                                                if (!CropGeometry.fullFrame(Quad(points)))
+                                                                    cropBeforeFull = Quad(points).encode()
                                                                 points = Quad.Full.points
                                                                 true
                                                             },
@@ -266,9 +276,13 @@ fun CropDialog(
                                                     }
                                                     close()
                                                 }
-                                            drawPath(path, outlineColor.copy(alpha = .15f))
-                                            drawPath(path, Color.White, style = Stroke(5.dp.toPx()))
-                                            drawPath(path, outlineColor, style = Stroke(2.5.dp.toPx()))
+                                            // Outside the crop is dimmed and the paper itself left untinted, so its
+                                            // real edge stays easy to see against the thin outline.
+                                            clipPath(path, clipOp = ClipOp.Difference) {
+                                                drawRect(Color.Black.copy(alpha = .38f))
+                                            }
+                                            drawPath(path, Color.White.copy(alpha = .9f), style = Stroke(3.dp.toPx()))
+                                            drawPath(path, outlineColor, style = Stroke(1.5.dp.toPx()))
                                             points.indices.forEach { i ->
                                                 val a = Offset(points[i].x * size.width, points[i].y * size.height)
                                                 val c =
@@ -277,24 +291,27 @@ fun CropDialog(
                                                         points[(i + 1) % 4].y * size.height,
                                                     )
                                                 if (selected == i + 4) {
-                                                    drawLine(Color.White, a, c, 7.dp.toPx())
-                                                    drawLine(outlineColor, a, c, 4.dp.toPx())
+                                                    drawLine(Color.White, a, c, 4.5.dp.toPx())
+                                                    drawLine(outlineColor, a, c, 2.5.dp.toPx())
                                                 }
+                                                // A short pill along the edge marks where it can be taken hold of.
                                                 val middle = (a + c) / 2f
-                                                drawCircle(Color.White, 9.dp.toPx(), middle)
-                                                drawCircle(outlineColor, 5.dp.toPx(), middle)
+                                                val along = (c - a).getDistance().coerceAtLeast(1f)
+                                                val half = (c - a) / along * minOf(8.dp.toPx(), along / 4f)
+                                                drawLine(Color.White, middle - half, middle + half, 5.dp.toPx(), StrokeCap.Round)
+                                                drawLine(outlineColor, middle - half, middle + half, 2.5.dp.toPx(), StrokeCap.Round)
                                             }
                                             points.forEachIndexed { i, p ->
                                                 val at = Offset(p.x * size.width, p.y * size.height)
-                                                if (i == selected) {
-                                                    // A ring with a centre dot: the exact point stays visible.
-                                                    drawCircle(Color.White, 13.dp.toPx(), at, style = Stroke(4.dp.toPx()))
-                                                    drawCircle(outlineColor, 13.dp.toPx(), at, style = Stroke(2.dp.toPx()))
-                                                    drawCircle(Color.White, 2.5.dp.toPx(), at)
+                                                // Hollow rings: the exact corner, and the paper under it, stay
+                                                // visible. The ring being dragged steps aside for the loupe.
+                                                if (i == selected && loupeWanted) {
                                                     drawCircle(outlineColor, 1.5.dp.toPx(), at)
                                                 } else {
-                                                    drawCircle(Color.White, 10.dp.toPx(), at)
-                                                    drawCircle(outlineColor, 5.dp.toPx(), at)
+                                                    val ring = if (i == selected) 12.dp.toPx() else 9.dp.toPx()
+                                                    drawCircle(Color.White.copy(alpha = .9f), ring, at, style = Stroke(3.dp.toPx()))
+                                                    drawCircle(outlineColor, ring, at, style = Stroke(if (i == selected) 2.dp.toPx() else 1.5.dp.toPx()))
+                                                    drawCircle(outlineColor, 1.dp.toPx(), at)
                                                 }
                                             }
                                         }
@@ -491,20 +508,40 @@ fun CropDialog(
                                         contentDescription = "${names[corner]}垂直位置"
                                     },
                             )
-                            if (notice.isNotBlank())
-                                Text(
-                                    notice,
-                                    modifier =
-                                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                    color = MaterialTheme.colorScheme.error,
-                                )
                         }
                     }
+                    if (notice.isNotBlank())
+                        Text(
+                            notice,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodySmall,
+                            color =
+                                if (notice == "角点不能交叉，请先调整相邻角点") MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     ) {
-                        TextButton(onClick = { points = Quad.Full.points }) { Text("全图") }
+                        val wholePhoto = CropGeometry.fullFrame(Quad(points))
+                        FilterChip(
+                            wholePhoto,
+                            {
+                                if (!wholePhoto) {
+                                    cropBeforeFull = Quad(points).encode()
+                                    points = Quad.Full.points
+                                    notice = "整张照片，不裁切。再点一次恢复裁剪框。"
+                                } else {
+                                    val back = cropBeforeFull
+                                    if (back != null) {
+                                        points = Quad.decode(back).points
+                                        notice = "已恢复裁剪框。"
+                                    } else notice = "这张照片本来就是全图；可点“重新检测”寻找纸边。"
+                                }
+                            },
+                            label = { Text("不裁切（全图）") },
+                            modifier = Modifier.testTag("crop-full-frame"),
+                        )
                         TextButton(
                             onClick = {
                                 points = CropGeometry.expand(Quad(points), .02f).points
