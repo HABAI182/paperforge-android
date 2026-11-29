@@ -98,9 +98,15 @@ class LanBrowserTest {
                             }
                     }
                 }
-                assertTrue(
-                    js("document.getElementById('upload-queue').textContent").contains("手机已接收并核对")
-                )
+                // The phone marks the file ready before its answer (after the move to 下载) reaches the page.
+                var queueText = ""
+                val shown = System.currentTimeMillis() + 10_000
+                while (System.currentTimeMillis() < shown) {
+                    queueText = js("document.getElementById('upload-queue').textContent")
+                    if (queueText.contains("手机已接收并核对")) break
+                    Thread.sleep(100)
+                }
+                assertTrue(queueText, queueText.contains("手机已接收并核对"))
                 scenario.onActivity {
                     Bitmap.createBitmap(view!!.width, view!!.height, Bitmap.Config.ARGB_8888)
                         .also { bitmap ->

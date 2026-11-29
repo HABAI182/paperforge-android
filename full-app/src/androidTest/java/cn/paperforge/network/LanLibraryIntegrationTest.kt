@@ -31,7 +31,8 @@ class LanLibraryIntegrationTest {
         val doc =
             repo.importPdf(android.net.Uri.fromFile(pdf)).copy(folder = "课程/数学", title = "局域网 PDF")
         repo.dao.putDocument(doc)
-        val scan = repo.newScan().copy(title = "扫描草稿", folder = "课堂笔记")
+        // A unique title: a crashed earlier run cannot leave a second match for the search below.
+        val scan = repo.newScan().copy(title = "扫描草稿-$token", folder = "课堂笔记")
         repo.dao.putDocument(scan)
         val photo = repo.captureFile(scan.id)
         Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply {
@@ -200,7 +201,7 @@ class LanLibraryIntegrationTest {
                     )
                     assertEquals("\"文件就在手边\"", js("document.querySelector('h1').textContent"))
                     js(
-                        "document.getElementById('library-search').value='扫描草稿';document.getElementById('library-search').dispatchEvent(new Event('input'))"
+                        "document.getElementById('library-search').value='扫描草稿-$token';document.getElementById('library-search').dispatchEvent(new Event('input'))"
                     )
                     assertEquals("1", js("document.querySelectorAll('.document-card').length"))
                     js("document.getElementById('library-all').click()")
