@@ -204,6 +204,33 @@ class LanLibraryIntegrationTest {
                         "document.getElementById('library-search').value='扫描草稿-$token';document.getElementById('library-search').dispatchEvent(new Event('input'))"
                     )
                     assertEquals("1", js("document.querySelectorAll('.document-card').length"))
+                    // Downloads run inside the page (fetch, then a Blob): 下载 PDF of the scan, then 下载所选 as a ZIP.
+                    fun download(click: String): JSONObject {
+                        js("window.pfLastDownload=null;$click")
+                        val until = System.currentTimeMillis() + 60_000
+                        var got = "null"
+                        while (System.currentTimeMillis() < until && got == "null") {
+                            got = js("window.pfLastDownload?JSON.stringify(window.pfLastDownload):null")
+                            Thread.sleep(150)
+                        }
+                        assertTrue("no download finished: " + js("document.getElementById('notice').textContent"), got != "null")
+                        return JSONObject(JSONObject("{\"v\":$got}").getString("v"))
+                    }
+                    val pdfDownload = download("document.querySelector('.document-card button.download').click()")
+                    assertEquals("扫描草稿-$token.pdf", pdfDownload.getString("name"))
+                    assertEquals(scanResult.second.size.toLong(), pdfDownload.getLong("bytes"))
+                    val zipDownload =
+                        download(
+                            "librarySelection=new Set(['${doc.id}','${scan.id}']);updateLibrarySelection();document.getElementById('library-download').click()"
+                        )
+                    assertTrue(zipDownload.toString(), zipDownload.getString("name").endsWith(".zip"))
+                    assertTrue(zipDownload.toString(), zipDownload.getLong("bytes") > scanResult.second.size)
+                    js("librarySelection=new Set();updateLibrarySelection()")
+                    // The library folds away, and the jump bar opens it again.
+                    js("document.getElementById('library-toggle').click()")
+                    assertEquals("true", js("document.getElementById('library-body').hidden"))
+                    js("document.getElementById('jump-library').click()")
+                    assertEquals("false", js("document.getElementById('library-body').hidden"))
                     js("document.getElementById('library-all').click()")
                     assertEquals(
                         "false",

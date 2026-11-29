@@ -107,6 +107,46 @@ class LanBrowserTest {
                     Thread.sleep(100)
                 }
                 assertTrue(queueText, queueText.contains("手机已接收并核对"))
+                // 从手机领取: a phone-sent file downloads inside the tab (fetch, then a Blob), never through the browser's
+                // download manager, which desktop Chrome/Edge fail on the phone's self-signed certificate.
+                val peerId = ledger.peers.value.first { it.id !in peersBefore }.id
+                val sent = ByteArray(102_400) { (it % 251).toByte() }
+                val sentFile =
+                    ledger.file(java.util.UUID.randomUUID().toString()).apply {
+                        parentFile!!.mkdirs()
+                        writeBytes(sent)
+                    }
+                try {
+                    kotlinx.coroutines.runBlocking {
+                        ledger.add(
+                            androidx.core.content.FileProvider.getUriForFile(
+                                context,
+                                NetworkFiles.authority(context),
+                                sentFile,
+                                "手机发出 样本.bin",
+                            ),
+                            peerId,
+                        )
+                    }
+                    val listed = System.currentTimeMillis() + 20_000
+                    while (
+                        System.currentTimeMillis() < listed &&
+                            js("!!document.querySelector('#downloads button.download')") != "true"
+                    ) Thread.sleep(200)
+                    assertEquals("\"从手机领取 1\"", js("document.getElementById('jump-receive').textContent"))
+                    js("window.pfLastDownload=null;document.querySelector('#downloads button.download').click()")
+                    var got = "null"
+                    val fetched = System.currentTimeMillis() + 20_000
+                    while (System.currentTimeMillis() < fetched && got == "null") {
+                        got = js("window.pfLastDownload?window.pfLastDownload.bytes:null")
+                        Thread.sleep(100)
+                    }
+                    assertEquals("102400", got)
+                    assertTrue(js("document.getElementById('notice').textContent").contains("已下载"))
+                } finally {
+                    sentFile.delete()
+                    sentFile.parentFile?.delete()
+                }
                 scenario.onActivity {
                     Bitmap.createBitmap(view!!.width, view!!.height, Bitmap.Config.ARGB_8888)
                         .also { bitmap ->
