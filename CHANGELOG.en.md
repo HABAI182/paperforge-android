@@ -10,15 +10,18 @@ A maintenance release after 2.1.1 (internal build 20045) that improves LAN trans
 
 ### LAN transfer
 
+- Fixed: in desktop Chrome/Edge every download (library documents and files sent from the phone) failed with "无法下载 - 网络问题". Downloads now run inside the page with progress ("正在下载 n%") instead of going through the browser's download manager, which does not carry the page's acceptance of the phone's self-signed certificate.
 - Downloading library documents on the PC: "下载 PDF" first shows "正在生成 n%" while the phone builds the PDF, and the download starts once it is ready. Long scans no longer fail while the browser waits.
 - "下载所选" downloads one ZIP instead of many separate files; documents with the same title are numbered.
-- PC to phone: the notification shows "正在接收 名称 · 37%" while files arrive and "已收到 N 个文件" when they are in. The PC page says when everything it sent has been received and checked.
+- A large library no longer pushes the transfer sections to the bottom: a jump bar (文档库 · 发送到手机 · 从手机领取) stays at the top, the library can be folded away, and it first shows 12 documents with "显示全部".
+- PC to phone: the notification shows "正在接收 名称 · 37%" while files arrive and a heads-up "已收到 N 个文件" when they are in; the transfer screen also opens a card naming where the file is, with 打开, 导入 PaperForge and 在下载中查看. The PC page says when everything it sent has been received and checked.
 - Received files are kept once. On Android 10 and later, after the checksum passes, a file goes straight to Download/PaperForge with no second copy inside the app; the transfer screen can open, share, import or delete it (with confirmation). On Android 8–9 files stay inside the app, and "移到…" saves to a chosen place and deletes the app's copy.
 - Uploads from the PC go in 8 MB pieces: fewer connections, faster large files.
 
 ### Cropping
 
 - New setting "默认不裁切" (Scan and capture, off by default): photos and gallery imports keep the whole picture, with no edge detection or flattening, so they process faster. Pages still get the chosen look and can be cropped later. Auto-shutter waits while it is on.
+- The camera's top bar has an "自动裁切 / 不裁切" chip, the same setting as "默认不裁切", to switch while scanning.
 - "不裁切（全图）" in the crop editor is a one-tap toggle: tap to keep the whole photo, tap again to get the crop back.
 - A finer crop frame: thinner lines and hollow corner rings whose centre is the exact corner, no longer hidden under a filled dot. Outside the crop is dimmed and the paper is no longer tinted, so its edge is easier to see. Touch targets are unchanged.
 - Notes from "向外留边", "重新检测" and similar now show even when "按位置调整" is closed.
