@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,8 @@ import org.opencv.core.*
 fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     val context = LocalContext.current
     val settingsRevision by UserSettings.revision.collectAsState()
+    // 不裁切: the same setting as 设置 › 默认不裁切, switched here while scanning. No paper detection, so no auto-shutter.
+    val keepFullFrame = remember(settingsRevision) { UserSettings[SettingKeys.KeepFullFrame] }
     val timerSeconds =
         remember(settingsRevision) { UserSettings[SettingKeys.CaptureTimer].roundToInt() }
     val lifecycle = LocalLifecycleOwner.current
@@ -224,7 +227,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     }
     val captureScope = rememberCoroutineScope()
     val latestAuto by
-        rememberUpdatedState(auto && previewPageId == null && !recentMenu && !controls)
+        rememberUpdatedState(auto && !keepFullFrame && previewPageId == null && !recentMenu && !controls)
     val latestBusy by rememberUpdatedState(busy)
     var countdown by remember { mutableIntStateOf(0) }
     var timerJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -515,7 +518,31 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                         UserSettings.set(SettingKeys.AutoShutter, auto)
                         gate.reset(clearCaptured = true)
                     },
-                    label = { Text(if (auto) "自动" else "手动", color = Color.White) },
+                    label = { Text(if (auto && !keepFullFrame) "自动" else if (auto) "自动·暂停" else "手动", color = Color.White) },
+                )
+                FilterChip(
+                    selected = keepFullFrame,
+                    modifier =
+                        Modifier.padding(start = 4.dp).testTag("camera-full-frame").semantics {
+                            stateDescription = if (keepFullFrame) "不裁切，保留整张照片" else "自动裁切纸边"
+                        },
+                    colors =
+                        FilterChipDefaults.filterChipColors(
+                            containerColor = Color(0xFF24302D),
+                            selectedContainerColor = Color(0xFF6A4B16),
+                        ),
+                    onClick = {
+                        val next = !keepFullFrame
+                        UserSettings.set(SettingKeys.KeepFullFrame.name, next)
+                        gate.reset(clearCaptured = true)
+                        android.widget.Toast.makeText(
+                                context,
+                                if (next) "不裁切：保留整张照片，自动拍摄暂停" else "自动裁切：按纸边裁剪",
+                                android.widget.Toast.LENGTH_SHORT,
+                            )
+                            .show()
+                    },
+                    label = { Text(if (keepFullFrame) "不裁切" else "自动裁切", color = Color.White) },
                 )
                 IconButton(onClick = { controls = !controls }) {
                     Icon(Icons.Default.Tune, "扫描设置", tint = Color.White)
