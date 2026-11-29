@@ -16,6 +16,8 @@ object LanSession {
     val server = MutableStateFlow<LanHttpServer?>(null)
     val message = MutableStateFlow("")
     val copying = MutableStateFlow(0)
+    /** Files received from a browser that the transfer screen has not shown yet: it opens a card for them. */
+    val arrived = MutableStateFlow<List<String>>(emptyList())
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start(context: Context, port: Int, minutes: Int) {
@@ -73,9 +75,19 @@ class LanService : Service() {
      */
     private fun watchTransfers() {
         val manager = getSystemService(NotificationManager::class.java)
+        // High importance: "已收到" pops up over whatever app is open. (A channel's importance cannot be raised once
+        // created, so it is a new channel; the old default-importance one goes.)
+        manager.deleteNotificationChannel("lan-done")
         manager.createNotificationChannel(
-            NotificationChannel("lan-done", "局域网传输完成", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel("lan-received", "收到电脑发来的文件", NotificationManager.IMPORTANCE_HIGH)
         )
+        val downloads =
+            PendingIntent.getActivity(
+                this,
+                3,
+                Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         val ledger = LanLedger.get(this)
         val known = ledger.items.value.filter { it.direction == "IN" && it.state == "READY" }.map { it.id }.toMutableSet()
         val arrived = mutableListOf<String>()
@@ -120,9 +132,10 @@ class LanService : Service() {
                 batchAt = now
                 arrived += fresh.map { it.name }
                 val saved = fresh.all { it.saved.isNotEmpty() }
+                LanSession.arrived.value = (LanSession.arrived.value + fresh.map { it.id }).takeLast(50)
                 manager.notify(
                     43,
-                    Notification.Builder(this@LanService, "lan-done")
+                    Notification.Builder(this@LanService, "lan-received")
                         .setSmallIcon(R.drawable.ic_brand_monochrome)
                         .setContentTitle(
                             if (arrived.size == 1) "已收到 ${arrived.first()}" else "已收到 ${arrived.size} 个文件"
@@ -133,6 +146,9 @@ class LanService : Service() {
                         )
                         .setContentIntent(open)
                         .setAutoCancel(true)
+                        .apply {
+                            if (saved) addAction(Notification.Action.Builder(null, "在下载中查看", downloads).build())
+                        }
                         .build(),
                 )
             }

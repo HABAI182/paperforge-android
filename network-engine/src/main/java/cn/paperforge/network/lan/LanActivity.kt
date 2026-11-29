@@ -283,6 +283,69 @@ private fun LanScreen(back: () -> Unit) {
             LanSession.message.value = e.message ?: "无法打开文件"
         }
     }
+    // Files just received from a browser: a card says so at once, with where they are and what to do with them.
+    val arrivedIds by LanSession.arrived.collectAsState()
+    val arrived = arrivedIds.mapNotNull { id -> rows.firstOrNull { it.id == id && it.state == "READY" } }
+    if (arrived.isNotEmpty()) {
+        val last = arrived.last()
+        fun done() {
+            LanSession.arrived.value = emptyList()
+        }
+        val savedName =
+            remember(last.saved) {
+                if (last.saved.isEmpty()) last.name
+                else
+                    runCatching {
+                            context.contentResolver
+                                .query(Uri.parse(last.saved), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                        }
+                        .getOrNull() ?: last.name
+            }
+        AlertDialog(
+            onDismissRequest = ::done,
+            modifier = Modifier.semantics { contentDescription = "收到文件" },
+            title = { Text(if (arrived.size == 1) "已收到 ${last.name}" else "已收到 ${arrived.size} 个文件") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        if (last.saved.isNotEmpty())
+                            "已存入 下载/${LanLedger.PUBLIC_FOLDER}" + (if (arrived.size == 1) "/$savedName" else "") +
+                                "，文件管理器的“下载”里也能找到。"
+                        else "已核对并保存在本页，可“移到…”保存到其他位置。"
+                    )
+                    if (arrived.size > 1)
+                        Text(
+                            arrived.joinToString("、") { it.name },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 3,
+                        )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(onClick = { done(); open(last) }) { Text(if (arrived.size == 1) "打开" else "打开最后一个") }
+                        if (last.mime == "application/pdf" || last.mime.startsWith("image/"))
+                            OutlinedButton(onClick = { done(); share(last, true) }) { Text("导入 PaperForge") }
+                        if (last.saved.isNotEmpty())
+                            OutlinedButton(
+                                onClick = {
+                                    done()
+                                    try {
+                                        context.startActivity(
+                                            Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (e: Exception) {
+                                        LanSession.message.value = "请在文件管理器的 下载/${LanLedger.PUBLIC_FOLDER} 中查看"
+                                    }
+                                }
+                            ) {
+                                Text("在下载中查看")
+                            }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = ::done) { Text("知道了") } },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(

@@ -109,10 +109,20 @@ class LanReceiveNotifyTest {
             }
             assertNotNull("no 已收到 notification", done)
             assertTrue(done!!.extras.getCharSequence("android.title").toString().contains(name))
+            // A heads-up notification, with a shortcut to the Downloads list, and the transfer screen's card queued.
+            assertEquals("lan-received", done.channelId)
+            assertEquals(
+                NotificationManager.IMPORTANCE_HIGH,
+                manager.getNotificationChannel("lan-received").importance,
+            )
+            if (android.os.Build.VERSION.SDK_INT >= 29)
+                assertEquals("在下载中查看", done.actions?.singleOrNull()?.title?.toString())
+            assertTrue(id in LanSession.arrived.value)
         } finally {
             if (id.isNotEmpty()) ledger.remove(id, deleteSaved = true)
             ledger.peers.value.filter { it.name == "通知验收" }.forEach { ledger.revoke(it.id) }
             manager.cancel(43)
+            LanSession.arrived.value = emptyList()
             LanSession.stop(context)
         }
     }
