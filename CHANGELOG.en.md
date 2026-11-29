@@ -4,6 +4,29 @@
 
 Notes for versions before 2.0.0 are in Chinese in [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.2 · 2026-11-28
+
+A maintenance release after 2.1.1 (internal build 20045) that improves LAN transfer and cropping. Install it over 2.1.1: documents, settings and backups are kept.
+
+### LAN transfer
+
+- Downloading library documents on the PC: "下载 PDF" first shows "正在生成 n%" while the phone builds the PDF, and the download starts once it is ready. Long scans no longer fail while the browser waits.
+- "下载所选" downloads one ZIP instead of many separate files; documents with the same title are numbered.
+- PC to phone: the notification shows "正在接收 名称 · 37%" while files arrive and "已收到 N 个文件" when they are in. The PC page says when everything it sent has been received and checked.
+- Received files are kept once. On Android 10 and later, after the checksum passes, a file goes straight to Download/PaperForge with no second copy inside the app; the transfer screen can open, share, import or delete it (with confirmation). On Android 8–9 files stay inside the app, and "移到…" saves to a chosen place and deletes the app's copy.
+- Uploads from the PC go in 8 MB pieces: fewer connections, faster large files.
+
+### Cropping
+
+- New setting "默认不裁切" (Scan and capture, off by default): photos and gallery imports keep the whole picture, with no edge detection or flattening, so they process faster. Pages still get the chosen look and can be cropped later. Auto-shutter waits while it is on.
+- "不裁切（全图）" in the crop editor is a one-tap toggle: tap to keep the whole photo, tap again to get the crop back.
+- A finer crop frame: thinner lines and hollow corner rings whose centre is the exact corner, no longer hidden under a filled dot. Outside the crop is dimmed and the paper is no longer tinted, so its edge is easier to see. Touch targets are unchanged.
+- Notes from "向外留边", "重新检测" and similar now show even when "按位置调整" is closed.
+
+### PDF
+
+- Pages with the "黑白" look are stored as lossless CCITT G4: the same pixels as before, with text pages about half the size. The idea comes from the open-source scanner FairScan (GPL-3.0-or-later); PaperForge's code is its own.
+
 ## 2.1.1 · 2026-11-26
 
 A maintenance release after 2.1.0 (internal build 20044): faster processing and a sturdier import, with scan results identical to 2.1.0 pixel for pixel. Install it over 2.1.0: documents, settings and backups are kept.
