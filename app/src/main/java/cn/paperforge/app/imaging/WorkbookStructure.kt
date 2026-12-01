@@ -198,7 +198,8 @@ internal object WorkbookStructure {
             val horizontal = axis(false)
             val vertical = axis(true)
             if (horizontal.confidence >= .7) return Estimate(horizontal, vertical)
-            if (!textFallback) return Estimate(horizontal, vertical)
+            // workbookTextAxis 0: no page rotation from the text-baseline hint (research switch; default unchanged).
+            if (!textFallback || ScanConfig.int("workbookTextAxis", 1) == 0) return Estimate(horizontal, vertical)
             // Reuse the existing robust text-ridge fit only as an orientation hint, not another
             // warp.
             val text = TextLineDewarp.estimate(small, 0f)
