@@ -43,12 +43,21 @@ internal fun DrawScope.drawCropLoupe(
             translate(center.x - spot.x * k, center.y - spot.y * k)
             scale(k, k, Offset.Zero)
         }) {
+            // Only the window under the lens (plus a pixel of margin), not the whole photo clipped away.
+            val half = (radius / k).toInt() + 2
+            val left = (spot.x.toInt() - half).coerceIn(0, image.width - 1)
+            val top = (spot.y.toInt() - half).coerceIn(0, image.height - 1)
+            val window =
+                IntSize(
+                    (spot.x.toInt() + half).coerceIn(left + 1, image.width) - left,
+                    (spot.y.toInt() + half).coerceIn(top + 1, image.height) - top,
+                )
             drawImage(
                 image,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(image.width, image.height),
-                dstOffset = IntOffset.Zero,
-                dstSize = IntSize(image.width, image.height),
+                srcOffset = IntOffset(left, top),
+                srcSize = window,
+                dstOffset = IntOffset(left, top),
+                dstSize = window,
                 filterQuality = FilterQuality.Low,
             )
         }

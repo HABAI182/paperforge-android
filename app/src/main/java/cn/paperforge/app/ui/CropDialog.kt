@@ -39,6 +39,7 @@ import cn.paperforge.app.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -115,7 +116,18 @@ fun CropDialog(
     }
     var detecting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(points, aspect) { if (embedded) onDraft(Quad(points), aspect) }
+    // The host (the page editor) copies its page row on each draft: during a drag that rebuilt the whole editor twice
+    // per finger move. Drafts go out when a drag ends and on every other change (buttons, nudges, sliders).
+    var dragging by remember { mutableStateOf(false) }
+    val draft by rememberUpdatedState(onDraft)
+    LaunchedEffect(embedded) {
+        if (embedded)
+            snapshotFlow { Triple(points, aspect, dragging) }
+                .collect { (p, a, moving) -> if (!moving) draft(Quad(p), a) }
+    }
+    // Footer state, recomputed only when its answer changes, not on every move.
+    val wholePhoto by remember { derivedStateOf { CropGeometry.fullFrame(Quad(points)) } }
+    val validQuad by remember { derivedStateOf { Quad(points).valid() } }
     ScanToolWindow(embedded, onDismiss) {
         Surface(
             Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
@@ -161,8 +173,9 @@ fun CropDialog(
                                         else Size(viewW, viewW / ratio)
                                     val origin = Offset((viewW - shown.width) / 2, (viewH - shown.height) / 2)
                                     Box(imageModifier) {
+                                        val photoImage = remember(b) { b.asImageBitmap() }
                                         Image(
-                                            b.asImageBitmap(),
+                                            photoImage,
                                             "裁切原图",
                                             modifier = Modifier.fillMaxSize(),
                                         )
@@ -225,6 +238,7 @@ fun CropDialog(
                                                         selected = handle
                                                         finger = down.position
                                                         loupeWanted = true
+                                                        dragging = true
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         var last = down.position
                                                         try {
@@ -264,6 +278,7 @@ fun CropDialog(
                                                         } finally {
                                                             finger = Offset.Unspecified
                                                             loupeWanted = false
+                                                            dragging = false
                                                         }
                                                     }
                                                 }
@@ -317,76 +332,20 @@ fun CropDialog(
                                         }
                                     }
                                     // The loupe, over the whole view so it can sit beside the photo when there is room.
-                                    val target = handleTarget(points, selected, edgeAt)
-                                    val loupeOn = loupeWanted && target != null
-                                    val loupeAlpha by
-                                        animateFloatAsState(
-                                            if (loupeOn) 1f else 0f,
-                                            tween(if (loupeOn) 90 else 200),
-                                            label = "loupe",
-                                        )
-                                    val radius = with(density) { 56.dp.toPx() }.coerceAtMost(minOf(viewW, viewH) * .26f)
-                                    val placed = remember { arrayOfNulls<PointN>(1) }
-                                    val spot =
-                                        if (loupeOn)
-                                            LoupePlacement.place(
-                                                    viewW,
-                                                    viewH,
-                                                    PointN(
-                                                        origin.x + target.x * shown.width,
-                                                        origin.y + target.y * shown.height,
-                                                    ),
-                                                    if (finger.isSpecified)
-                                                        PointN(origin.x + finger.x, origin.y + finger.y)
-                                                    else null,
-                                                    radius,
-                                                    with(density) { 40.dp.toPx() },
-                                                    with(density) { 6.dp.toPx() },
-                                                    placed[0],
-                                                )
-                                                .also { placed[0] = it }
-                                        else {
-                                            placed[0] = null
-                                            null
-                                        }
-                                    val loupeCenter = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-                                    LaunchedEffect(spot) {
-                                        val to = spot?.let { Offset(it.x, it.y) } ?: return@LaunchedEffect
-                                        if (loupeAlpha < .05f) loupeCenter.snapTo(to)
-                                        else
-                                            loupeCenter.animateTo(
-                                                to,
-                                                spring(dampingRatio = .85f, stiffness = Spring.StiffnessMediumLow),
-                                            )
-                                    }
-                                    val shownTarget = remember { arrayOfNulls<PointN>(1) }
-                                    if (target != null) shownTarget[0] = target
                                     val lens = remember(detail, b) { (detail ?: b).asImageBitmap() }
-                                    Canvas(
-                                        Modifier.matchParentSize()
-                                            .clearAndSetSemantics {
-                                                testTag = "crop-loupe"
-                                                if (spot != null) this[LoupeSpot] = Offset(spot.x, spot.y)
-                                            }
-                                            .graphicsLayer { alpha = loupeAlpha }
-                                    ) {
-                                        // Every animated value is read before any early return: a draw that read
-                                        // none of them was never redrawn when the loupe faded in.
-                                        val visible = loupeAlpha
-                                        val at = loupeCenter.value
-                                        val t = target ?: shownTarget[0]
-                                        if (visible <= 0f || t == null) return@Canvas
-                                        drawCropLoupe(
-                                            lens,
-                                            at,
-                                            radius,
-                                            3f,
-                                            shown,
-                                            t,
-                                            points,
-                                            outlineColor,
-                                        )
-                                    }
+                                    CropLoupeLayer(
+                                        points = { points },
+                                        selected = selected,
+                                        edgeAt = edgeAt,
+                                        loupeWanted = loupeWanted,
+                                        finger = { finger },
+                                        viewW = viewW,
+                                        viewH = viewH,
+                                        origin = origin,
+                                        shown = shown,
+                                        lens = lens,
+                                        outlineColor = outlineColor,
+                                    )
                                 }
                             } ?: CircularProgressIndicator()
                         }
@@ -523,7 +482,6 @@ fun CropDialog(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     ) {
-                        val wholePhoto = CropGeometry.fullFrame(Quad(points))
                         FilterChip(
                             wholePhoto,
                             {
@@ -584,7 +542,7 @@ fun CropDialog(
                         if (!embedded)
                             Button(
                                 onClick = { onSave(Quad(points), aspect) },
-                                enabled = Quad(points).valid(),
+                                enabled = validQuad,
                             ) {
                                 Text("应用")
                             }
@@ -599,6 +557,80 @@ fun CropDialog(
 val LoupeSpot = SemanticsPropertyKey<Offset>("LoupeSpot")
 
 /** The point the loupe looks at: a corner, or the place along an edge where the finger took hold of it. */
+/**
+ * The crop loupe as its own composable: a finger move recomposes only this, never the photo, buttons and sliders
+ * around it. [points] and [finger] are read through lambdas for that reason.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CropLoupeLayer(
+    points: () -> List<PointN>,
+    selected: Int,
+    edgeAt: Float,
+    loupeWanted: Boolean,
+    finger: () -> Offset,
+    viewW: Float,
+    viewH: Float,
+    origin: Offset,
+    shown: Size,
+    lens: androidx.compose.ui.graphics.ImageBitmap,
+    outlineColor: Color,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val target = handleTarget(points(), selected, edgeAt)
+    val loupeOn = loupeWanted && target != null
+    val loupeAlpha by animateFloatAsState(if (loupeOn) 1f else 0f, tween(if (loupeOn) 90 else 200), label = "loupe")
+    val radius = with(density) { 56.dp.toPx() }.coerceAtMost(minOf(viewW, viewH) * .26f)
+    val placed = remember { arrayOfNulls<PointN>(1) }
+    val at = finger()
+    val spot =
+        if (loupeOn)
+            LoupePlacement.place(
+                    viewW,
+                    viewH,
+                    PointN(origin.x + target!!.x * shown.width, origin.y + target.y * shown.height),
+                    if (at.isSpecified) PointN(origin.x + at.x, origin.y + at.y) else null,
+                    radius,
+                    with(density) { 40.dp.toPx() },
+                    with(density) { 6.dp.toPx() },
+                    placed[0],
+                )
+                .also { placed[0] = it }
+        else {
+            placed[0] = null
+            null
+        }
+    // One long-lived animation: a new placement retargets the spring, instead of restarting an effect per move.
+    val loupeCenter = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val spotNow by rememberUpdatedState(spot)
+    val alphaNow by rememberUpdatedState(loupeAlpha)
+    LaunchedEffect(Unit) {
+        snapshotFlow { spotNow }
+            .collectLatest { next ->
+                val to = next?.let { Offset(it.x, it.y) } ?: return@collectLatest
+                if (alphaNow < .05f) loupeCenter.snapTo(to)
+                else loupeCenter.animateTo(to, spring(dampingRatio = .85f, stiffness = Spring.StiffnessMediumLow))
+            }
+    }
+    val shownTarget = remember { arrayOfNulls<PointN>(1) }
+    if (target != null) shownTarget[0] = target
+    Canvas(
+        Modifier.matchParentSize()
+            .clearAndSetSemantics {
+                testTag = "crop-loupe"
+                if (spot != null) this[LoupeSpot] = Offset(spot.x, spot.y)
+            }
+            .graphicsLayer { alpha = loupeAlpha }
+    ) {
+        // Every animated value is read before any early return: a draw that read none of them was never redrawn
+        // when the loupe faded in.
+        val visible = loupeAlpha
+        val center = loupeCenter.value
+        val t = target ?: shownTarget[0]
+        if (visible <= 0f || t == null) return@Canvas
+        drawCropLoupe(lens, center, radius, 3f, shown, t, points(), outlineColor)
+    }
+}
+
 private fun handleTarget(points: List<PointN>, handle: Int, along: Float): PointN? =
     when (handle) {
         in 0..3 -> points[handle]
