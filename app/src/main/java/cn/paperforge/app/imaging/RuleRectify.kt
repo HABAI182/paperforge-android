@@ -14,7 +14,7 @@ import org.opencv.imgproc.Imgproc
  * rules, such as a printed book, is left to the other geometry stages.
  */
 internal object RuleRectify {
-    const val VERSION = "rule-rectify-1"
+    const val VERSION = "rule-rectify-2"
     private const val EDGE = 1000.0
 
     internal class Rule(val slope: Double, val centre: Double, val span: Double)
@@ -70,6 +70,7 @@ internal object RuleRectify {
     }
 
     fun estimate(source: Mat): Estimate? {
+        lastBend = -1.0
         if (ScanConfig.int("ruleRectify", 1) == 0 || source.empty()) return null
         val gray = Mat()
         val small = Mat()
@@ -83,9 +84,15 @@ internal object RuleRectify {
             Imgproc.resize(gray, small, Size(), scale, scale, Imgproc.INTER_AREA)
             val width = small.cols()
             val height = small.rows()
-            val rules = rules(small)
+            val bend = DoubleArray(1)
+            val rules = rules(small, bend = bend)
             val minimum = ScanConfig.int("ruleRectifyMinimumLines", 6)
             if (rules.size < minimum) return null
+            // A fan of straight rules is a crop error; curved rules are a curved page. Fitting a fan to curved rules
+            // tilts the page and hands the curve tracker a distorted page (a bowed, folded sheet came out with a
+            // step at its fold). Curved pages are left to the ruled refinement, which follows each rule's shape.
+            lastBend = bend[0]
+            if (bend[0] > ScanConfig.float("ruleRectifyMaximumBend", .06f)) return null
             val (p, q) = fan(rules) ?: return null
             val tolerance = ScanConfig.float("ruleRectifyTolerance", .008f).toDouble()
             val used = rules.filter { abs(it.slope - (p * it.centre + q)) < tolerance }
@@ -135,7 +142,15 @@ internal object RuleRectify {
     }
 
     /** Long near-horizontal lines, one entry per physical rule, from top to bottom. */
-    internal fun rules(gray: Mat, minimumSpan: Double = .3): List<Rule> {
+    /** The last page's bend (see [rules]); for the desktop geometry runner's diagnostics. */
+    @Volatile internal var lastBend = 0.0
+
+    /**
+     * [bend], when given, receives how much the rules' slope changes along their length: rule sections are grouped
+     * into rows by height, and the median over rows of the spread of their slopes is returned. A crop error fans
+     * straight rules (each keeps one slope along its length, about 0); a curled or folded page bends them.
+     */
+    internal fun rules(gray: Mat, minimumSpan: Double = .3, bend: DoubleArray? = null): List<Rule> {
         val width = gray.cols()
         val height = gray.rows()
         val owned = mutableListOf<Mat>()
@@ -198,6 +213,25 @@ internal object RuleRectify {
                 val (slope, centre) = fit(n[slot], sumX[slot], sumY[slot], sumXX[slot], sumXY[slot]) ?: continue
                 if (abs(slope) > .35) continue
                 pieces += Piece(slot, slope, centre, first[slot].toDouble(), last[slot] + 1.0)
+            }
+            if (bend != null) {
+                val located =
+                    pieces
+                        .filter { it.end - it.start >= .08 * width }
+                        .map { it to it.centre + it.slope * ((it.start + it.end) / 2 - width / 2.0) }
+                        .sortedBy { it.second }
+                val spreads = mutableListOf<Double>()
+                var row = mutableListOf<Piece>()
+                var last = Double.NEGATIVE_INFINITY
+                for ((piece, y) in located + (null to Double.POSITIVE_INFINITY)) {
+                    if (y - last > .012 * height) {
+                        if (row.size >= 3) row.map { it.slope }.sorted().let { spreads += it[it.size - 2] - it[1] }
+                        row = mutableListOf()
+                    }
+                    if (piece != null) row += piece
+                    last = y
+                }
+                bend[0] = if (spreads.isEmpty()) 0.0 else spreads.sorted()[spreads.size / 2]
             }
             // Long pieces anchor a rule. A shorter one joins by where it lies, as its own slope is noisy.
             val groups = mutableListOf<MutableList<Piece>>()

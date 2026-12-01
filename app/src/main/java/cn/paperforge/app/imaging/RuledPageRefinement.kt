@@ -11,7 +11,7 @@ import org.opencv.imgproc.Imgproc
  * footers translate with the nearest rule instead of being squeezed against the crop border.
  */
 object RuledPageRefinement {
-    const val VERSION = "ruled-residual-7"
+    const val VERSION = "ruled-residual-8"
 
     data class Result(
         val width: Int,
@@ -341,9 +341,11 @@ object RuledPageRefinement {
                 // columns where it is seen and nearly level (paper curls a rule gently, a drawn edge is steep), with
                 // gaps of up to `ruledEvidenceGapColumns` bridged. Beyond it the rule keeps its last height, so
                 // nothing outside what was observed is bent; a rule seen over too little of the page is not used.
+                // "Nearly level" is 0.3 px per px: at 0.15 a real fold in a notebook split every rule into pieces too
+                // short to use, and the page was left bowed (the drawings' edges are still far steeper).
                 if (ScanConfig.int("ruledEvidenceSpan", 1) != 0) {
                     val strong = max(2f, profile[seed] * .25f)
-                    val steepest = ScanConfig.float("ruledEvidenceSlope", .15f) * step
+                    val steepest = ScanConfig.float("ruledEvidenceSlope", .3f) * step
                     val seen = BooleanArray(path.size) { c ->
                         bins[c][start + path[c]] >= strong &&
                             (c == 0 || abs(observed[c] - observed[c - 1]) <= steepest) &&
