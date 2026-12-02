@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -61,6 +62,26 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
         onDispose { prefs.store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val records = remember(work, revision) { UpdateFiles.records(context) }
+    // Old update APKs (about 190 MB each) are listed with a one-tap cleanup. Versions already installed or older
+    // can never be installed again, so they go on their own each time this screen opens.
+    var cleanupPlan by remember { mutableStateOf<CleanupPlan?>(null) }
+    var autoCleaned by remember { mutableStateOf<CleanupPlan?>(null) }
+    var confirmCleanup by remember { mutableStateOf(false) }
+    var cleaning by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val pruned =
+            withContext(Dispatchers.IO) {
+                runCatching { UpdateFiles.cleanup(context, supersededOnly = true) }.getOrNull()
+            }
+        if (pruned != null && !pruned.empty) {
+            autoCleaned = pruned
+            revision++
+        }
+    }
+    LaunchedEffect(records) {
+        cleanupPlan =
+            withContext(Dispatchers.IO) { runCatching { UpdateFiles.cleanupPlan(context) }.getOrNull() }
+    }
     var enabled by remember { mutableStateOf(prefs.enabled) }
     var automatic by remember { mutableStateOf(prefs.automaticUpdates) }
     var autoDownload by remember { mutableStateOf(prefs.automaticDownload) }
@@ -567,7 +588,85 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                     }
                 }
             }
+            Text("历史安装包", style = MaterialTheme.typography.titleLarge)
+            Card {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val plan = cleanupPlan
+                    Text(
+                        when {
+                            plan == null -> "正在统计…"
+                            plan.empty -> "没有可清理的旧安装包。"
+                            plan.packages > 0 -> "${plan.packages} 个旧安装包，共 ${UpdateCleanup.size(plan.bytes)}"
+                            else -> "残留文件，共 ${UpdateCleanup.size(plan.bytes)}"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.testTag("update-cleanup-summary"),
+                    )
+                    Text(
+                        "已安装或更旧版本的安装包和下载失败的残留文件。正在下载、可继续下载和尚未安装的新版本会保留，文档不受影响。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    autoCleaned?.let {
+                        Text(
+                            "打开时已自动删除 ${it.packages} 个已安装或更旧版本的安装包，释放 ${UpdateCleanup.size(it.bytes)}。",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("update-cleanup-auto"),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { confirmCleanup = true },
+                        enabled = plan != null && !plan.empty && !cleaning && !installing,
+                        modifier = Modifier.testTag("update-cleanup"),
+                    ) {
+                        Text(if (cleaning) "正在清理" else "清理历史安装包")
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
         }
+    }
+    cleanupPlan?.takeIf { confirmCleanup && !it.empty }?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { confirmCleanup = false },
+            title = { Text("清理历史安装包") },
+            text = {
+                Text(
+                    "将删除${if (plan.packages > 0) " ${plan.packages} 个" else ""}已不需要的安装包文件，" +
+                        "释放 ${UpdateCleanup.size(plan.bytes)}。正在下载、可继续下载和尚未安装的新版本会保留。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmCleanup = false
+                        cleaning = true
+                        scope.launch {
+                            val done =
+                                withContext(Dispatchers.IO) { runCatching { UpdateFiles.cleanup(context) } }
+                            cleaning = false
+                            revision++
+                            message =
+                                done.fold(
+                                    {
+                                        if (it.empty) "没有可清理的旧安装包"
+                                        else
+                                            "已清理${if (it.packages > 0) " ${it.packages} 个" else ""}历史安装包，" +
+                                                "释放 ${UpdateCleanup.size(it.bytes)}"
+                                    },
+                                    { "清理未完成：${it.message ?: it.javaClass.simpleName}" },
+                                )
+                        }
+                    },
+                    modifier = Modifier.testTag("update-cleanup-confirm"),
+                ) {
+                    Text("清理")
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmCleanup = false }) { Text("取消") } },
+        )
     }
 }
