@@ -56,15 +56,90 @@ object UpdateFiles {
                 .put("bytes", bytes)
                 .put("detail", detail)
                 .put("updated", System.currentTimeMillis())
+        write(context, listOf(value) + rows)
+    }
+
+    private fun write(context: Context, rows: List<JSONObject>) {
         val storage = metadata(context)
         val out = storage.startWrite()
         try {
-            out.write(JSONArray(listOf(value) + rows).toString().toByteArray(Charsets.UTF_8))
+            out.write(JSONArray(rows).toString().toByteArray(Charsets.UTF_8))
             storage.finishWrite(out)
         } catch (e: Throwable) {
             storage.failWrite(out)
             throw e
         }
+    }
+
+    /**
+     * What [cleanup] would remove now, for the 清理历史安装包 line. Asks WorkManager, so call it off the main
+     * thread.
+     */
+    @Synchronized
+    fun cleanupPlan(context: Context, supersededOnly: Boolean = false): CleanupPlan =
+        plan(context, supersededOnly)
+
+    /**
+     * Removes update downloads that are of no further use (see [UpdateCleanup]) and their rows. Runs under the
+     * same lock as [update], so a download's own bookkeeping never interleaves with it; downloads in progress,
+     * newer versions ready to install and paused newer downloads are kept. Off the main thread.
+     */
+    @Synchronized
+    fun cleanup(context: Context, supersededOnly: Boolean = false): CleanupPlan {
+        val plan = plan(context, supersededOnly)
+        if (plan.empty) return plan
+        val folder = directory(context)
+        plan.files.forEach { File(folder, it.name).delete() }
+        if (plan.records.isNotEmpty())
+            write(
+                context,
+                records(context).filterNot {
+                    it.getJSONObject("candidate").getString("sha256") in plan.records
+                },
+            )
+        return plan
+    }
+
+    private fun plan(context: Context, supersededOnly: Boolean): CleanupPlan {
+        val stored =
+            records(context).map { row ->
+                val candidate = row.getJSONObject("candidate")
+                StoredRecord(
+                    candidate.getString("sha256"),
+                    candidate.getString("packageName"),
+                    candidate.getLong("versionCode"),
+                    row.getString("state"),
+                )
+            }
+        val files =
+            directory(context).listFiles().orEmpty().filter { it.isFile }.map {
+                StoredFile(it.name, it.length())
+            }
+        val shas = stored.map { it.sha256 } + files.map { it.name.substringBefore('.') }
+        return UpdateCleanup.plan(
+            files,
+            stored,
+            GitHubUpdates.installed(context).mapValues { it.value.versionCode },
+            NetworkFiles.integrated(context),
+            running(context, shas.filter { it.matches(Regex("[0-9a-f]{64}")) }.toSet()),
+            supersededOnly,
+        )
+    }
+
+    /** Downloads whose work has not finished. If WorkManager cannot answer, the download counts as running. */
+    private fun running(context: Context, shas: Set<String>): Set<String> {
+        val manager = WorkManager.getInstance(context)
+        return shas
+            .filter { sha ->
+                runCatching {
+                        manager
+                            .getWorkInfosForUniqueWork("update:$sha")
+                            .get(5, java.util.concurrent.TimeUnit.SECONDS)
+                            .any { !it.state.isFinished }
+                    }
+                    .getOrDefault(true)
+            }
+            .toSet()
     }
 
     fun enqueue(
