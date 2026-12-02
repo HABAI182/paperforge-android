@@ -577,9 +577,27 @@ object PageNetDetector {
                 seamNote = NeighborPage.lastSeam.get()
             }
         }
+        // The facing page lifted or curled and cut off by the frame's left or right edge: no background shows between
+        // the pages, so the mask takes both, but the boundary map draws this page's inner edge. See [PageBoundary.trim].
+        if (!preview && seamNote == null && edges != null && ScanConfig.int("pageBoundaryTrim", 1) != 0 &&
+            !method.contains(NeighborPage.VERSION)
+        ) {
+            PageBoundary.trim(edges, OUTPUT, quad, source.cols(), source.rows())?.let {
+                quad = it
+                method += "+" + PageBoundary.VERSION
+            }
+        }
         // Both pages of an open book or notebook in the crop: the crop stays the whole spread, since either page
-        // or both may be wanted, and the gutter goes with the capture so the editor can offer to split it.
-        val spread = if (!preview) SpreadGutter.mark(source, quad) else null
+        // or both may be wanted, and the gutter goes with the capture so the editor can offer to split it. A curled
+        // or lifted book shows no shadow in its gutter but the boundary map draws the inner page edge; see
+        // [PageBoundary.gutter].
+        val spread =
+            if (preview) null
+            else
+                SpreadGutter.mark(source, quad)
+                    ?: edges
+                        ?.takeIf { ScanConfig.int("pageBoundaryGutter", 1) != 0 && !method.contains(PageBoundary.VERSION) }
+                        ?.let { PageBoundary.gutter(it, OUTPUT, quad, source.cols(), source.rows()) }
         if (spread != null) method += "+spread"
         return DetectionResult(
             quad,
