@@ -110,6 +110,8 @@ val prepareFeedbackTests = tasks.register<Sync>("prepareFeedbackTests") {
     from(rootProject.file("app/src/androidTest/java")) {
         include("**/V200FeedbackTest.kt")
         include("**/EdgeInk*Test.kt")
+        // The crop tool's photo recovery (turned, straightened and split finished pages).
+        include("**/DewarpResourceTest.kt")
     }
     into(layout.buildDirectory.dir("generated/feedback-tests"))
 }

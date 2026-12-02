@@ -1,5 +1,9 @@
 package cn.paperforge.app.data
 
+import cn.paperforge.app.model.DewarpGrid
+import cn.paperforge.app.model.PointN
+import cn.paperforge.app.model.Quad
+import cn.paperforge.app.model.SourceCrop
 import java.io.File
 import java.util.UUID
 import org.json.JSONArray
@@ -59,17 +63,17 @@ object PageResources {
         }
     }
 
-    /** Recover a retained camera crop for reprocessing and original comparison. */
+    /**
+     * Recover a retained camera crop for the crop tool, reprocessing and original comparison.
+     *
+     * Turns, straightening and crops applied to the finished page afterwards (auto-orient at capture, the 90° turns,
+     * OCR's orientation and deskew, book split, edge detection) are carried onto the photo, so the photo is shown the
+     * way the page is now. Before, any of them made this return the finished page itself, and the crop tool showed the
+     * enhanced black-and-white output, which could not be widened back to the photo.
+     */
     fun sourceAppearance(page: PageRow): PageRow {
         val json = metadata(page)
-        if (
-            !json.has("flatDocument") ||
-                cn.paperforge.app.model.Quad.decode(page.corners) !=
-                    cn.paperforge.app.model.Quad.Full ||
-                page.rotation != 0 ||
-                page.deskewDegrees != 0f
-        )
-            return page
+        if (!json.has("flatDocument")) return page
         val steps = json.optJSONArray("steps") ?: return page
         val resources = entries(page).associateBy { it.id }
         // A page cropped again keeps its earlier steps, so the newest step that started from a camera photo
@@ -83,11 +87,21 @@ object PageResources {
             val geometry = step.optJSONObject("sourceGeometry") ?: continue
             val file = resources[step.optString("original")]?.path ?: continue
             if (file in outputs || !File(file).isFile) continue
+            val sourceCorners = Quad.decode(geometry.getString("corners"))
+            val sourceRotation = geometry.optInt("rotation")
+            val sourceDeskew = geometry.optDouble("deskewDegrees", 0.0).toFloat()
+            val crop = Quad.decode(page.corners)
+            val corners =
+                if (crop == Quad.Full) sourceCorners
+                else
+                    cropOnPhoto(crop, step, resources, page.original, sourceCorners, sourceRotation, sourceDeskew)
+                        ?: return page
             return page.copy(
                 original = file,
-                corners = geometry.getString("corners"),
-                rotation = geometry.optInt("rotation"),
-                deskewDegrees = geometry.optDouble("deskewDegrees", 0.0).toFloat(),
+                corners = corners.encode(),
+                // Quarter turns and small straightening angles both turn the cut-out page, so they add up.
+                rotation = Math.floorMod(sourceRotation + page.rotation, 360),
+                deskewDegrees = sourceDeskew + page.deskewDegrees,
                 outputAspect = geometry.optDouble("outputAspect", 0.0).toFloat(),
                 filter = "ORIGINAL",
                 brightness = 0f,
@@ -97,6 +111,36 @@ object PageResources {
             )
         }
         return page
+    }
+
+    /**
+     * A crop of the finished page (a book-split half, a detected or hand-drawn outline) on the camera photo: each
+     * corner follows the flattening grid back to the working input, then the photo crop the input was cut from. Only
+     * when the newest step made the current output from the photo itself, and was not straightened; otherwise null.
+     */
+    private fun cropOnPhoto(
+        crop: Quad,
+        step: JSONObject,
+        resources: Map<String, PageResource>,
+        output: String,
+        sourceCorners: Quad,
+        sourceRotation: Int,
+        sourceDeskew: Float,
+    ): Quad? {
+        if (sourceDeskew != 0f || resources[step.optString("output")]?.path != output) return null
+        val grid =
+            resources[step.optString("grid")]?.path?.let(::File)?.takeIf { it.isFile }?.let {
+                runCatching { DewarpGrid.read(it) }.getOrNull()
+            } ?: return null
+        val mapped =
+            Quad(
+                crop.points.map {
+                    SourceCrop.onPhoto(grid.inputPoint(it), sourceCorners, sourceRotation).let { p ->
+                        PointN(p.x.coerceIn(0f, 1f), p.y.coerceIn(0f, 1f))
+                    }
+                }
+            )
+        return mapped.takeIf { it.valid() }
     }
 
     fun paths(page: PageRow) = (listOf(page.original) + entries(page).map { it.path }).toSet()

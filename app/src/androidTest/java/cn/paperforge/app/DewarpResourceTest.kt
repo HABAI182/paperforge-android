@@ -59,6 +59,70 @@ class DewarpResourceTest {
         }
     }
 
+    /**
+     * Turns, straightening and crops made on the finished page later (auto-orient at capture, the 90° turns, OCR
+     * orientation, book split) used to make the crop tool show the black-and-white output instead of the photo.
+     */
+    @Test
+    fun cropToolKeepsThePhotoAfterTheFinishedPageIsTurnedOrSplit() {
+        val dir = File(context.cacheDir, "crop-source-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            fun file(name: String) = File(dir, name).apply { writeBytes(byteArrayOf(1)) }
+            val photo = file("photo.jpg")
+            val crop = "0.1,0.1;0.9,0.1;0.9,0.9;0.1,0.9"
+            // Strength 0: the flattening grid leaves every point where it is.
+            val grid = File(dir, "flat.pfgrid.gz").also { DewarpGrid(400, 300, 0f, 2, FloatArray(8)).write(it) }
+            val output = file("flat.png")
+            fun finished(rotation: Int = 0) =
+                PageRow("p", "d", 0, photo.path, corners = crop, rotation = rotation, filter = "WORKBOOK").let {
+                    it.copy(
+                        original = output.path,
+                        corners = Quad.Full.encode(),
+                        rotation = 0,
+                        processingMetadata =
+                            JSONObject(PageResources.withDewarp(it, file("in.png"), grid, output, 1f, "test"))
+                                .put("flatDocument", JSONObject())
+                                .toString(),
+                    )
+                }
+            // Auto-orient at capture or the editor's turn: the photo, turned the same way.
+            PageResources.sourceAppearance(finished().copy(rotation = 90)).let {
+                assertEquals(photo.path, it.original)
+                assertEquals(Quad.decode(crop), Quad.decode(it.corners))
+                assertEquals(90, it.rotation)
+                assertFalse(it.processingMetadata.contains("flatDocument"))
+            }
+            assertEquals(90, PageResources.sourceAppearance(finished(270).copy(rotation = 180)).rotation)
+            // OCR's straightening adds to the photo's.
+            assertEquals(1.5f, PageResources.sourceAppearance(finished().copy(deskewDegrees = 1.5f)).deskewDegrees)
+            // A book-split half: its outline follows the grid back onto the photo crop.
+            PageResources.sourceAppearance(finished().copy(corners = "0.0,0.0;0.5,0.0;0.5,1.0;0.0,1.0")).let {
+                assertEquals(photo.path, it.original)
+                Quad.decode("0.1,0.1;0.5,0.1;0.5,0.9;0.1,0.9").points.zip(Quad.decode(it.corners).points).forEach {
+                    (expected, actual) ->
+                    assertEquals(expected.x, actual.x, 1e-4f)
+                    assertEquals(expected.y, actual.y, 1e-4f)
+                }
+            }
+            // A quarter turn clockwise carries the photo crop's top to the right: the right half of a page turned
+            // before it was finished is the top half of the photo crop.
+            PageResources.sourceAppearance(finished(90).copy(corners = "0.5,0.0;1.0,0.0;1.0,1.0;0.5,1.0")).let {
+                assertEquals(90, it.rotation)
+                Quad.decode(it.corners).points.forEach { p -> assertTrue(p.y <= .5f + 1e-4f) }
+            }
+            // Without a readable grid a split half cannot be placed on the photo: the page is edited as it is.
+            val half = finished().copy(corners = "0.0,0.0;0.5,0.0;0.5,1.0;0.0,1.0")
+            grid.delete()
+            assertSame(half, PageResources.sourceAppearance(half))
+            // The photo is gone: nothing to recover.
+            photo.delete()
+            val turned = finished().copy(rotation = 90)
+            assertSame(turned, PageResources.sourceAppearance(turned))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     private val repo
         get() = (context.applicationContext as PaperForgeApp).repository
 
