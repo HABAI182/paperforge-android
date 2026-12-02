@@ -54,6 +54,16 @@ class SpreadPickTest {
     }
 
     @Test
+    fun anOfferedGutterChangesNothingUntilAsked() {
+        val live = SpreadPick.of(toLeft, ".5,.5", sure = false)!!
+        assertEquals(SpreadPick.RIGHT, live.aimed)
+        assertEquals(SpreadPick.BOTH, SpreadPick.effective(live, null))
+        assertEquals(live.spread, SpreadPick.shown(live, null))
+        assertNull(SpreadPick.capture(live, null))
+        assertEquals(SpreadPick.RIGHT, SpreadPick.capture(live, SpreadPick.PAGE))
+    }
+
+    @Test
     fun aCentreOutsideTheSpreadIsNotAnAim() {
         val far = Quad(spread.points.map { PointN(it.x * .3f, it.y * .3f) })
         assertNull(SpreadPick.of(far, ".5,.5")!!.aimed)

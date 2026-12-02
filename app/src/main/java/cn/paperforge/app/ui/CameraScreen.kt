@@ -115,7 +115,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     var liveSpreadAt by remember { mutableLongStateOf(0L) }
     var spreadChoice by remember { mutableStateOf<String?>(null) }
     val spreadChoiceNow = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
-    val lastGutter = remember { java.util.concurrent.atomic.AtomicReference<Triple<String, Quad, Long>?>(null) }
+    val lastGutter = remember { java.util.concurrent.atomic.AtomicReference<cn.paperforge.app.model.SpreadPick.Seen?>(null) }
     var overlay by remember { mutableStateOf<List<PointN>?>(null) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var stability by remember { mutableFloatStateOf(0f) }
@@ -741,10 +741,13 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                                                     ?.takeIf { UserSettings.string("captureMode", "document") == "document" }
                                                                     ?.let { q ->
                                                                         val noted = detection.notes[cn.paperforge.app.imaging.SpreadGutter.NOTE]
-                                                                        val recent = lastGutter.get()?.takeIf { (_, at, time) -> now - time < 800 && q.points.zip(at.points).all { (a, b) -> hypot(a.x - b.x, a.y - b.y) <= .05f } }
+                                                                        val recent = lastGutter.get()?.takeIf { seen -> now - seen.at < 800 && q.points.zip(seen.quad.points).all { (a, b) -> hypot(a.x - b.x, a.y - b.y) <= .05f } }
+                                                                        // No strict mark: a page with part of its neighbour may still be offered the chip (两页都要 preselected).
+                                                                        val offered = if (noted == null && recent == null) cn.paperforge.app.imaging.SpreadGutter.offer(upright, q) else null
                                                                         when {
-                                                                            noted != null -> cn.paperforge.app.model.SpreadPick.of(q, noted)?.also { lastGutter.set(Triple(noted, q, now)) }
-                                                                            recent != null -> cn.paperforge.app.model.SpreadPick.of(q, recent.first)
+                                                                            noted != null -> cn.paperforge.app.model.SpreadPick.of(q, noted)?.also { lastGutter.set(cn.paperforge.app.model.SpreadPick.Seen(noted, true, q, now)) }
+                                                                            recent != null -> cn.paperforge.app.model.SpreadPick.of(q, recent.gutter, sure = recent.sure)
+                                                                            offered != null -> cn.paperforge.app.model.SpreadPick.of(q, offered, sure = false)?.also { lastGutter.set(cn.paperforge.app.model.SpreadPick.Seen(offered, false, q, now)) }
                                                                             else -> null
                                                                         }
                                                                     }

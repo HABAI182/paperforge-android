@@ -21,11 +21,18 @@ object SpreadPick {
     /** A frame centre closer to the gutter than this share of the spread's width keeps both pages by default. */
     const val MARGIN = .06f
 
-    /** A spread seen live: its two pages, the page aimed at ([LEFT]/[RIGHT], null at the gutter) and the centre's side. */
-    data class Live(val spread: Quad, val left: Quad, val right: Quad, val aimed: String?, val centreSide: String)
+    /**
+     * A spread seen live: its two pages, the page aimed at ([LEFT]/[RIGHT], null at the gutter) and the centre's side.
+     * [sure]: the strict gutter mark. An offered gutter (SpreadGutter.offer, which also fired on a few single sheets)
+     * shows the chip with 两页都要 preselected, so nothing changes unless the user asks for one page.
+     */
+    data class Live(val spread: Quad, val left: Quad, val right: Quad, val aimed: String?, val centreSide: String, val sure: Boolean = true)
+
+    /** What the camera last saw, so a frame that misses the mark can reuse it while the outline stays put. */
+    data class Seen(val gutter: String, val sure: Boolean, val quad: Quad, val at: Long)
 
     /** [spread] cut at [gutter] ("top,bottom"), aimed from the frame centre (.5, .5); null if either is unusable. */
-    fun of(spread: Quad, gutter: String, margin: Float = MARGIN): Live? {
+    fun of(spread: Quad, gutter: String, margin: Float = MARGIN, sure: Boolean = true): Live? {
         val parts = gutter.split(',').mapNotNull { it.trim().toFloatOrNull() }
         if (parts.size != 2 || parts.any { it !in .05f..0.95f }) return null
         val (t, b) = parts
@@ -40,7 +47,7 @@ object SpreadPick {
         val d = u.x - (t + (b - t) * u.y)
         val side = if (d < 0) LEFT else RIGHT
         val inside = u.x in 0f..1f && u.y in 0f..1f
-        return Live(spread, left, right, side.takeIf { inside && abs(d) >= margin }, side)
+        return Live(spread, left, right, side.takeIf { inside && abs(d) >= margin }, side, sure)
     }
 
     /** [LEFT], [RIGHT] or [BOTH] for a [choice] of [PAGE], [BOTH] or none yet (then by aim). */
@@ -48,7 +55,7 @@ object SpreadPick {
         when (choice) {
             BOTH -> BOTH
             PAGE -> live.aimed ?: live.centreSide
-            else -> live.aimed ?: BOTH
+            else -> if (live.sure) live.aimed ?: BOTH else BOTH
         }
 
     /** The outline the viewfinder shows and a capture uses as its reference. */

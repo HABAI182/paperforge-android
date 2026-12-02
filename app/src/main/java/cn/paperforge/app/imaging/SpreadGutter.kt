@@ -33,6 +33,12 @@ object SpreadGutter {
     val Strict get() = Thresholds(ScanConfig.float("spreadGutterValley", .08f), ScanConfig.float("spreadGutterBands", .75f))
     val Asked get() = Thresholds(ScanConfig.float("spreadGutterAskedValley", .05f), ScanConfig.float("spreadGutterAskedBands", .5f))
 
+    /**
+     * For [offer]: a page with part of its neighbour in a camera frame, the gutter well off the middle. Only ever
+     * offers the 扫描文档 chip with 两页都要 preselected; nothing is cut on it.
+     */
+    val Offer get() = Thresholds(ScanConfig.float("spreadOfferValley", .05f), ScanConfig.float("spreadOfferBands", .5f), .18f, .86f)
+
     private const val WORK = 600
 
     /** Note key a capture's detection carries when its crop is an open spread; see [mark]. */
@@ -58,6 +64,32 @@ object SpreadGutter {
         val gray = warpGray(photo, quad) ?: return null
         try {
             val found = find(gray, Strict)
+            if (!found.found) return null
+            return "%.4f,%.4f".format(java.util.Locale.ROOT, found.top, found.bottom)
+        } finally {
+            gray.release()
+        }
+    }
+
+    /**
+     * A live crop that may be a page with part of its neighbour: [Offer]'s gutter as "top,bottom", or null. Crops
+     * narrower than 0.8 of their height (a single portrait page) are not searched. On real photos aimed at one page
+     * of an open book this found most neighbours the strict mark missed; it also fired on 9 of 649 single sheets,
+     * which is why it only offers a choice.
+     */
+    fun offer(photo: Mat, quad: cn.paperforge.app.model.Quad): String? {
+        if (photo.empty() || !quad.valid()) return null
+        val w = photo.cols() - 1.0
+        val h = photo.rows() - 1.0
+        val p = quad.points.map { org.opencv.core.Point(it.x * w, it.y * h) }
+        fun len(a: org.opencv.core.Point, b: org.opencv.core.Point) = kotlin.math.hypot(a.x - b.x, a.y - b.y)
+        val down = max(len(p[0], p[3]), len(p[1], p[2]))
+        if (down < 1) return null
+        val aspect = max(len(p[0], p[1]), len(p[3], p[2])) / down
+        if (aspect < ScanConfig.float("spreadOfferAspect", .8f) || aspect > 1.9) return null
+        val gray = warpGray(photo, quad) ?: return null
+        try {
+            val found = find(gray, Offer)
             if (!found.found) return null
             return "%.4f,%.4f".format(java.util.Locale.ROOT, found.top, found.bottom)
         } finally {
@@ -159,8 +191,9 @@ object SpreadGutter {
                 val y0 = (h * (.05 + .9 * k / BANDS)).toInt()
                 val y1 = (h * (.05 + .9 * (k + 1) / BANDS)).toInt()
                 val band = smooth(paperLevel(pixels, w, y0, y1), 3f)
-                val from = (.28 * w).toInt()
-                val to = (.72 * w).toInt()
+                // Two hundredths beyond the gutter's range: .28-.72 for [Strict] and [Asked], as before.
+                val from = ((thresholds.from - .02f).coerceAtLeast(.02f) * w).toInt()
+                val to = ((thresholds.to + .02f).coerceAtMost(.98f) * w).toInt()
                 var best = from
                 for (x in from until to) if (band[x] < band[best]) best = x
                 bandMinima[k] = best

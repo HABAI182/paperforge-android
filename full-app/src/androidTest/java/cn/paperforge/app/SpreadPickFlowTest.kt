@@ -53,6 +53,50 @@ class SpreadPickFlowTest {
         assertEquals(atGutter.centreSide, SpreadPick.capture(live, choice))
     }
 
+    /**
+     * A page with part of its neighbour: the gutter shadow at about 78 % of the paper's width, beyond the strict
+     * search, which the offer finds. A plain sheet of the same shape and a portrait page are not offered.
+     */
+    @Test
+    fun aHalfVisibleNeighbourIsOfferedNotMarked() {
+        fun photo(gutter: Boolean, w: Int = 1600, h: Int = 1400): Bitmap {
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.rgb(58, 52, 48))
+            val paper = Paint().apply { color = Color.rgb(236, 234, 228) }
+            canvas.drawRect(100f, 100f, w - 100f, h - 100f, paper)
+            val g = 100 + (w - 200) * .78f
+            if (gutter)
+                for (x in (g - 90).toInt() until (g + 90).toInt()) {
+                    val d = kotlin.math.abs(x - g) / 90f
+                    val shade = (70 * (1 - d) * (1 - d)).toInt()
+                    paper.color = Color.rgb(236 - shade, 234 - shade, 228 - shade)
+                    canvas.drawRect(x.toFloat(), 100f, x + 1f, h - 100f, paper)
+                }
+            val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(30, 30, 30); textSize = 28f }
+            for (row in 0 until (h - 300) / 44) canvas.drawText("PAGE LINE $row ABCDEFG HIJK", 160f, 180f + row * 44f, ink)
+            return bitmap
+        }
+        fun check(bitmap: Bitmap): Pair<String?, String?> {
+            val mat = org.opencv.core.Mat()
+            try {
+                org.opencv.android.Utils.bitmapToMat(bitmap, mat)
+                val q = Quad(listOf(PointN(100f / (bitmap.width - 1), 100f / (bitmap.height - 1)), PointN((bitmap.width - 100f) / (bitmap.width - 1), 100f / (bitmap.height - 1)), PointN((bitmap.width - 100f) / (bitmap.width - 1), (bitmap.height - 100f) / (bitmap.height - 1)), PointN(100f / (bitmap.width - 1), (bitmap.height - 100f) / (bitmap.height - 1))))
+                return SpreadGutter.mark(mat, q) to SpreadGutter.offer(mat, q)
+            } finally {
+                mat.release()
+                bitmap.recycle()
+            }
+        }
+        org.opencv.android.OpenCVLoader.initLocal()
+        val (marked, offered) = check(photo(gutter = true))
+        assertNull("the strict mark stays where it was", marked)
+        val x = checkNotNull(offered) { "a half-visible neighbour is offered" }.split(',').map { it.toFloat() }
+        assertTrue("gutter at $x", x.all { it in .70f..0.86f })
+        assertNull("a plain sheet is not offered", check(photo(gutter = false)).second)
+        assertNull("a portrait page is not searched", check(photo(gutter = true, w = 1100, h = 1600)).second)
+    }
+
     private fun spreadPhoto(): Bitmap {
         val bitmap = Bitmap.createBitmap(2000, 1500, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

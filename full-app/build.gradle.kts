@@ -112,6 +112,8 @@ val prepareFeedbackTests = tasks.register<Sync>("prepareFeedbackTests") {
         include("**/EdgeInk*Test.kt")
         // The crop tool's photo recovery (turned, straightened and split finished pages).
         include("**/DewarpResourceTest.kt")
+        // The gutter search the 扫描文档 chip relies on (strict, asked and offered ranges).
+        include("**/SpreadGutterTest.kt")
     }
     into(layout.buildDirectory.dir("generated/feedback-tests"))
 }
