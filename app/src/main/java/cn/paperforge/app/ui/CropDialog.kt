@@ -135,6 +135,11 @@ fun CropDialog(
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val canvasHeight = (maxHeight - 270.dp).coerceIn(180.dp, 700.dp)
+                // On a phone the outline and shape buttons stay below the photo, which takes the height left over:
+                // in one scrolling column the photo was sized by a guess and pushed them half out of view. Only a
+                // short window (landscape) still scrolls everything, so the photo keeps a usable size.
+                val compact = maxHeight < 520.dp
+                val detailsHeight = maxHeight * .25f
                 Column(
                     Modifier.fillMaxSize()
                         .then(if (embedded) Modifier else Modifier.systemBarsPadding())
@@ -142,17 +147,17 @@ fun CropDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        Modifier.weight(1f).then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (!embedded)
                             Text("沿纸边拖动四角或整边", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "拖动圆圈或边线中段，手指可放在圆圈旁边；圆圈中心就是角点，放大镜会避开手指。松手后可用方向键逐步微调。",
+                            "拖动圆圈或边线中段，圆圈中心就是角点；松手后可用方向键微调。",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Box(
-                            Modifier.height(canvasHeight).fillMaxWidth(),
+                            (if (compact) Modifier.height(canvasHeight) else Modifier.weight(1f)).fillMaxWidth().testTag("crop-photo-area"),
                             contentAlignment = Alignment.Center,
                         ) {
                             bitmap?.let { b ->
@@ -397,6 +402,10 @@ fun CropDialog(
                             ) {
                                 Text("重置")
                             }
+                            // In this row, not under the hint: a row of its own took height from the photo.
+                            TextButton(onClick = { precise = !precise }) {
+                                Text(if (precise) "收起位置调整" else "按位置调整")
+                            }
                         }
                         val shapes =
                             listOf(
@@ -414,59 +423,62 @@ fun CropDialog(
                                 )
                             }
                         }
-                        Text(
-                            shapes.firstOrNull { it.second == aspect && it.second > 0f }?.let {
-                                "保存后页面按“${it.first}”比例输出；裁剪框按纸边画，不必改成这个比例。"
-                            } ?: "保存后页面保持裁剪出的原比例。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        TextButton(onClick = { precise = !precise }) {
-                            Text(if (precise) "收起位置调整" else "按位置调整")
-                        }
-                        if (precise) {
-                            val names = listOf("左上角", "右上角", "右下角", "左下角")
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                names.forEachIndexed { index, label ->
-                                    FilterChip(
-                                        corner == index,
-                                        { corner = index },
-                                        label = { Text(label) },
-                                        modifier = Modifier.testTag("crop-corner-$index"),
-                                    )
-                                }
-                            }
-                            fun move(x: Float, y: Float) {
-                                val candidate =
-                                    points.toMutableList().also { it[corner] = PointN(x, y) }
-                                if (Quad(candidate).valid()) {
-                                    points = candidate
-                                    notice = ""
-                                } else notice = "角点不能交叉，请先调整相邻角点"
-                            }
-                            val selected = points[corner]
+                        Column(
+                            if (compact) Modifier
+                            else Modifier.heightIn(max = detailsHeight).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             Text(
-                                "${names[corner]} · 水平 ${(selected.x*100).toInt()}%，垂直 ${(selected.y*100).toInt()}%",
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                shapes.firstOrNull { it.second == aspect && it.second > 0f }?.let {
+                                    "保存后页面按“${it.first}”比例输出；裁剪框按纸边画，不必改成这个比例。"
+                                } ?: "保存后页面保持裁剪出的原比例。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Slider(
-                                selected.x,
-                                { move(it, selected.y) },
-                                steps = 99,
-                                modifier =
-                                    Modifier.testTag("crop-x").semantics {
-                                        contentDescription = "${names[corner]}水平位置"
-                                    },
-                            )
-                            Slider(
-                                selected.y,
-                                { move(selected.x, it) },
-                                steps = 99,
-                                modifier =
-                                    Modifier.testTag("crop-y").semantics {
-                                        contentDescription = "${names[corner]}垂直位置"
-                                    },
-                            )
+                            if (precise) {
+                                val names = listOf("左上角", "右上角", "右下角", "左下角")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    names.forEachIndexed { index, label ->
+                                        FilterChip(
+                                            corner == index,
+                                            { corner = index },
+                                            label = { Text(label) },
+                                            modifier = Modifier.testTag("crop-corner-$index"),
+                                        )
+                                    }
+                                }
+                                fun move(x: Float, y: Float) {
+                                    val candidate =
+                                        points.toMutableList().also { it[corner] = PointN(x, y) }
+                                    if (Quad(candidate).valid()) {
+                                        points = candidate
+                                        notice = ""
+                                    } else notice = "角点不能交叉，请先调整相邻角点"
+                                }
+                                val selected = points[corner]
+                                Text(
+                                    "${names[corner]} · 水平 ${(selected.x*100).toInt()}%，垂直 ${(selected.y*100).toInt()}%",
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                                Slider(
+                                    selected.x,
+                                    { move(it, selected.y) },
+                                    steps = 99,
+                                    modifier =
+                                        Modifier.testTag("crop-x").semantics {
+                                            contentDescription = "${names[corner]}水平位置"
+                                        },
+                                )
+                                Slider(
+                                    selected.y,
+                                    { move(selected.x, it) },
+                                    steps = 99,
+                                    modifier =
+                                        Modifier.testTag("crop-y").semantics {
+                                            contentDescription = "${names[corner]}垂直位置"
+                                        },
+                                )
+                            }
                         }
                     }
                     if (notice.isNotBlank())
