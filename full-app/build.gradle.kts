@@ -137,6 +137,14 @@ val prepareEdgeInkFixture = tasks.register<Copy>("prepareEdgeInkFixture") {
 }
 android.sourceSets.getByName("androidTest").assets.srcDir(prepareEdgeInkFixture.map { it.destinationDir })
 tasks.matching { it.name.startsWith("compile") && it.name.contains("AndroidTest") || it.name.startsWith("ksp") && it.name.contains("AndroidTest") }.configureEach { dependsOn(prepareEdgeInkFixture) }
+// The owner's Ace 5 open-notebook frames of 2026-12-02 (Ace5OpenBookTest): private, packaged from the acceptance
+// workspace like the edge-ink page, never committed.
+val prepareAce5Fixtures = tasks.register<Copy>("prepareAce5Fixtures") {
+    from(rootProject.file("../../work/round30/shots")) { include("frame*.jpg", "capture1-upright.jpg") }
+    into(layout.buildDirectory.dir("generated/ace5-assets/ace5-1202"))
+}
+android.sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/ace5-assets"))
+tasks.matching { it.name.startsWith("compile") && it.name.contains("AndroidTest") || it.name.startsWith("ksp") && it.name.contains("AndroidTest") || it.name.startsWith("merge") && it.name.contains("AndroidTestAssets") }.configureEach { dependsOn(prepareAce5Fixtures) }
 // v200 annotation batch: swipeable capture preview + baked annotation device tests.
 val prepareAnnotationTests = tasks.register<Sync>("prepareAnnotationTests") {
     from(rootProject.file("app/src/androidTest/java")) { include("**/PageAnnotationTest.kt") }
