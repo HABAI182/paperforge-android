@@ -236,7 +236,7 @@ class SettingsProfiles(context: Context) {
                                 "filter" to "AUTO",
                                 "scanAspect" to 0f,
                                 "captureTimer" to 0f,
-                                "autoShutter" to true,
+                                "autoShutter" to false,
                                 "reviewAfterCapture" to false,
                                 "turnRearm" to true,
                                 "stableMs" to 600f,
@@ -247,7 +247,7 @@ class SettingsProfiles(context: Context) {
                         description,
                     )
                 return listOf(
-                    mode("daily", "日常文档", "自动拍摄、自然增强，沿用你的画质设置"),
+                    mode("daily", "日常文档", "手动拍摄、自然增强，沿用你的画质设置"),
                     mode(
                         "book",
                         "书籍",
@@ -255,7 +255,7 @@ class SettingsProfiles(context: Context) {
                         "filter" to "COLOR",
                         "autoShutter" to false,
                     ),
-                    mode("receipt", "票据", "文字增强、自动拍摄，保留票据原有比例", "filter" to "TEXT"),
+                    mode("receipt", "票据", "文字增强、自动拍摄，保留票据原有比例", "filter" to "TEXT", "autoShutter" to true),
                     mode(
                         "id",
                         "证件",

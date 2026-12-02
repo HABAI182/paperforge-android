@@ -103,9 +103,13 @@ object UserSettings {
                 .edit()
                 .putBoolean(
                     "autoShutter",
-                    context.getSharedPreferences("camera", 0).getBoolean("auto", true),
+                    context.getSharedPreferences("camera", 0).getBoolean("auto", false),
                 )
                 .apply()
+        // Auto-shutter was the default until 2026-12; the stored true was that default, written by the migration
+        // above, not a choice. Manual once on upgrade; the 自动 chip turns it back on.
+        if (!prefs.getBoolean("manualShutterDefaultV1", false))
+            prefs.edit().putBoolean("autoShutter", false).putBoolean("manualShutterDefaultV1", true).apply()
     }
 
     private fun migrateWatermarkShortcut() {

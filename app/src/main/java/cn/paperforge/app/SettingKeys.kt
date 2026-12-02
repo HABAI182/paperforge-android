@@ -41,7 +41,9 @@ object SettingKeys {
     val OutlineWeight = SettingKey.Number("outlineWeight", 3f, 1f..8f)
     val OutlineSwitchFrames = SettingKey.Number("outlineSwitchFrames", 2f, 1f..6f)
     val DewarpStrength = SettingKey.Number("dewarpStrength", 1f, 0f..1f)
-    val AutoShutter = SettingKey.Bool("autoShutter", true)
+    // Manual by default (owner, 2026-12-02): auto-shutter fired while the outline was still settling on an open
+    // book. The camera's 自动 chip turns it on with one tap.
+    val AutoShutter = SettingKey.Bool("autoShutter", false)
     val TurnRearm = SettingKey.Bool("turnRearm", true)
     val TurnThreshold = SettingKey.Number("turnThreshold", .06f, .025f..0.2f)
     val CaptureTimer = SettingKey.Number("captureTimer", 0f, 0f..10f)

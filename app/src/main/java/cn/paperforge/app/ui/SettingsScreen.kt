@@ -150,7 +150,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     )
                     SettingSlider("纸框平滑程度", "outlineWeight", 3f, 1f..8f, "")
                     SettingSlider("切换纸框确认帧数", "outlineSwitchFrames", 2f, 1f..6f, "帧")
-                    SettingToggle("默认自动拍摄", "autoShutter", true)
+                    SettingToggle("默认自动拍摄", "autoShutter", false)
                     SettingToggle("相似页翻动后重新自动拍摄", "turnRearm", true)
                     SettingSlider("翻页动作灵敏阈值", "turnThreshold", .06f, .025f..0.2f, "%", 100f)
                     SettingSlider("手动快门倒计时", "captureTimer", 0f, 0f..10f, "秒")
