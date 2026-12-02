@@ -137,6 +137,19 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     // size) blocks the main thread for a few hundred milliseconds; started at once it fell inside the 460 ms expansion
     // from the Scan button, and the transition visibly stuttered. The dark preview for those frames reads as the camera
     // starting.
+    // No outline from an old analysis. While a photo is being processed the analyser can fall behind, and a result
+    // that arrives late is dropped; the last outline then stayed on screen over a book that had moved (Ace 5,
+    // 2026-12-02: the same quad in two screenshots 1.9 s apart). After 900 ms without a fresh result it goes.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(250)
+            if ((overlay != null || quad != null) && SystemClock.elapsedRealtime() - rawAt > 900) {
+                overlay = null
+                quad = null
+                reference = null
+            }
+        }
+    }
     val expansion = LocalNavigationExpansion.current
     var entered by remember { mutableStateOf(expansion == null) }
     LaunchedEffect(expansion) {
