@@ -86,6 +86,36 @@ class OutlineTrackerTest {
         assertEquals(paper, tracker.track(paper, .9f, 1320).shown)
     }
 
+    @Test
+    fun aPendingPageSwitchSurvivesFramesThatStillShowTheOldOutline() {
+        val tracker = OutlineTracker(weight = 3f, switchFrames = 2)
+        // Re-aiming from an open book to one page: the detector still returns both pages on some frames.
+        val spread = Quad(listOf(PointN(.05f, .2f), PointN(.95f, .2f), PointN(.95f, .8f), PointN(.05f, .8f)))
+        val page = Quad(listOf(PointN(.25f, .15f), PointN(.85f, .15f), PointN(.85f, .85f), PointN(.25f, .85f)))
+        assertEquals(spread, tracker.track(spread, .9f, 1000).shown)
+        assertEquals("one frame of the page is still pending", spread, tracker.track(page, .9f, 1160).shown)
+        val flicker = tracker.track(spread, .9f, 1320)
+        assertEquals(spread, flicker.shown)
+        assertEquals("the old outline is still a valid crop meanwhile", spread, flicker.accepted)
+        val snapped = tracker.track(page, .9f, 1480)
+        assertEquals("the page seen again confirms the switch despite the flicker", page, snapped.shown)
+        assertEquals(page, snapped.accepted)
+    }
+
+    @Test
+    fun aPendingPageSwitchExpiresAfterOneAndAHalfSeconds() {
+        val tracker = OutlineTracker(weight = 3f, switchFrames = 2)
+        val paper = rectangle(.1f)
+        val wrong = Quad(listOf(PointN(.4f, .4f), PointN(.6f, .4f), PointN(.6f, .6f), PointN(.4f, .6f)))
+        tracker.track(paper, .9f, 1000)
+        assertEquals(paper, tracker.track(wrong, .9f, 1160).shown)
+        var t = 1160L
+        repeat(10) { t += 160; assertEquals(paper, tracker.track(paper, .9f, t).shown) }
+        // 1.76 s after the first wrong frame: two stray detections that far apart do not move the outline.
+        assertEquals(paper, tracker.track(wrong, .9f, t + 160).shown)
+        assertEquals(paper, tracker.track(paper, .9f, t + 320).shown)
+    }
+
     private fun rectangle(left: Float) =
         Quad(
             listOf(

@@ -27,6 +27,8 @@ class OutlineTracker(
     private var motion: PointN? = null
     private var pending: Quad? = null
     private var pendingFrames = 0
+    /** When [pending] was last seen. */
+    private var pendingAt = 0L
     private var missed = 0
     private var lastTime: Long? = null
     private var viewport: Long? = null
@@ -77,22 +79,30 @@ class OutlineTracker(
             return show(raw)
         }
         if (distance(current, raw) <= .04f) {
-            pending = null
-            pendingFrames = 0
+            // A frame that still shows the outline on screen no longer wipes a pending switch: while the camera is
+            // re-aimed from an open book to one page, the detector keeps returning both pages on some frames, and
+            // each of them restarted the count. At half the frames flickering that took up to 1.8 s to snap back
+            // (simulated, round 29); the pending page now confirms if it is seen again within [PENDING_MS].
+            if (pending != null && now - pendingAt > PENDING_MS) {
+                pending = null
+                pendingFrames = 0
+            }
             motion = null
             // Jitter is averaged away; a real move is followed. The full average (1 / weight) applies to a
             // shift under `JITTER` of the frame, none from `MOVE` on: at one analysis every 160 ms the plain
             // average kept the outline about half a second behind a page that was being moved slowly.
             val base = 1f / weight.coerceAtLeast(1f)
             val blend = base + (1f - base) * ((distance(current, raw) - JITTER) / (MOVE - JITTER)).coerceIn(0f, 1f)
-            return show(
+            // Not show(): that would clear the pending switch kept above.
+            val smoothed =
                 Quad(
                         current.points.zip(raw.points).map { (a, b) ->
                             PointN(a.x + (b.x - a.x) * blend, a.y + (b.y - a.y) * blend)
                         }
                     )
                     .takeIf { it.valid() } ?: raw
-            )
+            displayed = smoothed
+            return smoothed
         }
         // A fast move already confirmed goes on being followed frame by frame while the page keeps its shape
         // and its direction.
@@ -110,9 +120,11 @@ class OutlineTracker(
         // so it used to stay pending: the outline froze until the hand slowed down, then jumped. The same
         // shape moving on in the same direction confirms the move as well as a repeat does.
         val confirms =
-            candidate != null && (distance(candidate, raw) <= .04f || movingOn(current, candidate, raw))
+            candidate != null && now - pendingAt <= PENDING_MS &&
+                (distance(candidate, raw) <= .04f || movingOn(current, candidate, raw))
         pendingFrames = if (confirms) pendingFrames + 1 else 1
         pending = raw
+        pendingAt = now
         if (pendingFrames < switchFrames) return current
         if (candidate != null && movingOn(current, candidate, raw))
             motion = centre(raw).let { b -> centre(candidate).let { a -> PointN(b.x - a.x, b.y - a.y) } }
@@ -163,6 +175,8 @@ class OutlineTracker(
         const val ACCEPT = .55f
         const val JITTER = .006f
         const val MOVE = .025f
+        /** How long a pending page switch waits through frames that still show the old outline. */
+        const val PENDING_MS = 1500L
     }
 
     @Synchronized
