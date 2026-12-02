@@ -63,10 +63,18 @@ object ImageGeometry {
     /** A phone's main camera, 26 mm in 35 mm terms, as a share of the image diagonal (43.27 mm on film). */
     const val TYPICAL_FOCAL_SHARE = 26f / 43.27f
 
+    /** The quad's own focal estimate is trusted within this band around the recorded or typical lens. */
+    private const val LENS_AGREEMENT_LOW = .75
+    private const val LENS_AGREEMENT_HIGH = 1.33
+
+    /** Homography terms below this (a page tilted under about 1 degree both ways) carry no perspective. */
+    private const val AFFINE = .02
+
     /**
      * The page's true width over height, from the homography columns and a centred pinhole camera. The focal
-     * length is estimated from the quad; when that estimate is implausible, [focalShare], the focal length as a
-     * share of the image diagonal from the photo's EXIF, or else a typical phone lens stands in. On the owner's
+     * length is estimated from the quad; when that estimate is more than a third away from [focalShare], the focal
+     * length as a share of the image diagonal from the photo's EXIF, or else from a typical phone lens, that lens
+     * is used instead. On the owner's
      * photos the side lengths, the old stand-in, made an exam page 17% too wide, and snapping within 3% to
      * standard paper sizes made three pages 2-3% too wide: the snap now needs 1%.
      */
@@ -95,14 +103,19 @@ object ImageGeometry {
         val by = p[3][1] - p[0][1] + h * (p[3][1] - cy)
         val diagonal = hypot(width.toDouble(), height.toDouble())
         // A near-affine quad says nothing about the lens, and its sides are its shape.
-        if (abs(g * h) < 1e-5) return fallback
-        // The quad's own estimate comes first: a notebook page that is not quite flat fits the lens it implies
-        // better than the lens the photo records (a page came out 10% too wide with the recorded one). The
-        // recorded lens, or a typical one, stands in when the estimate is implausible.
-        val estimate = -(ax * bx + ay * by) / (g * h)
+        if (abs(g) < AFFINE && abs(h) < AFFINE) return fallback
+        val expected = (focalShare?.takeIf { it in .2f..3f } ?: TYPICAL_FOCAL_SHARE) * diagonal
+        // The quad's own estimate is used when it agrees with the recorded (or a typical) lens: a notebook page
+        // that is not quite flat fits the lens it implies better than the recorded one (a page came out 10% too
+        // wide with it). Far from that lens the estimate is the corners' error, not the lens: on the DocUNet
+        // curled photos it made pages up to 45% too wide, and the expected lens cut pages off by >10% from 17 to
+        // 11 of 50. A photo tilted one way only (one vanishing point) cannot estimate a lens at all, and used to
+        // fall back to the side lengths, 17% too wide on a page tilted 15 degrees.
+        val estimate = if (abs(g * h) < 1e-12) Double.NaN else -(ax * bx + ay * by) / (g * h)
         val focal2 =
-            if (estimate.isFinite() && estimate in (diagonal * .3).pow(2)..(diagonal * 5).pow(2)) estimate
-            else ((focalShare?.takeIf { it in .2f..3f } ?: TYPICAL_FOCAL_SHARE) * diagonal).pow(2)
+            if (estimate.isFinite() && estimate in (expected * LENS_AGREEMENT_LOW).pow(2)..(expected * LENS_AGREEMENT_HIGH).pow(2))
+                estimate
+            else expected.pow(2)
         val ratio =
             sqrt((ax * ax + ay * ay + g * g * focal2) / (bx * bx + by * by + h * h * focal2))
                 .toFloat()
