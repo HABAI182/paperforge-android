@@ -691,6 +691,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         reference: cn.paperforge.app.model.CaptureReference?,
         replacementId: String? = null,
         file: File = repo.captureFile(documentId),
+        pagePick: String? = null,
     ) =
         cn.paperforge.app.imaging.CaptureTasks.prepare(
             repo,
@@ -698,6 +699,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             reference,
             replacementId,
             file,
+            pagePick = pagePick,
         )
 
     fun captureReady(row: LocalTaskRow) {

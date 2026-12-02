@@ -53,6 +53,7 @@ object CaptureTasks {
         target: String? = null,
         file: File = repo.captureFile(documentId),
         galleryImport: Boolean = false,
+        pagePick: String? = null,
     ): LocalTaskRow =
         withContext(Dispatchers.IO) {
             repo.database.withTransaction {
@@ -69,7 +70,20 @@ object CaptureTasks {
                         ) + 1)
                 val spec =
                     CaptureSpec(
-                        CapturePreset.current(existing).let { if (galleryImport) it.forGalleryImport() else it },
+                        CapturePreset.current(existing)
+                            .let { if (galleryImport) it.forGalleryImport() else it }
+                            // 扫描文档 with an open book in view and 只要这一页: this capture keeps that page, cut
+                            // as 书本 mode cuts it (only at a certain gutter; otherwise the editor asks).
+                            .let {
+                                if (
+                                    pagePick in setOf(BookPages.LEFT, BookPages.RIGHT) &&
+                                        existing == null &&
+                                        !galleryImport &&
+                                        it.book.isEmpty()
+                                )
+                                    it.copy(book = checkNotNull(pagePick))
+                                else it
+                            },
                         reference,
                         existing?.revision ?: -1,
                     )

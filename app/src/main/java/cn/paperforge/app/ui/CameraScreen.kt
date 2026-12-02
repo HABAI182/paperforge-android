@@ -109,6 +109,13 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     var rawQuad by remember { mutableStateOf<Quad?>(null) }
     var rawAt by remember { mutableLongStateOf(0L) }
     var reference by remember { mutableStateOf<CaptureReference?>(null) }
+    // 扫描文档 with an open book in view: the spread seen live and the user's 只要这一页 / 两页都要 (null: by aim).
+    // The analyser reads the choice and the last gutter off the main thread, so they are mirrored in atomics.
+    var liveSpread by remember { mutableStateOf<cn.paperforge.app.model.SpreadPick.Live?>(null) }
+    var liveSpreadAt by remember { mutableLongStateOf(0L) }
+    var spreadChoice by remember { mutableStateOf<String?>(null) }
+    val spreadChoiceNow = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val lastGutter = remember { java.util.concurrent.atomic.AtomicReference<Triple<String, Quad, Long>?>(null) }
     var overlay by remember { mutableStateOf<List<PointN>?>(null) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var stability by remember { mutableFloatStateOf(0f) }
@@ -243,6 +250,11 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                     atShutter?.quad ?: rawQuad
                 else null
             val targetAtShutter = vm.replacement.value
+            // 只要这一页 on an open book: this capture keeps that page (see CaptureTasks.prepare).
+            val pagePick =
+                liveSpread
+                    ?.takeIf { targetAtShutter == null && SystemClock.elapsedRealtime() - liveSpreadAt < 1500 }
+                    ?.let { cn.paperforge.app.model.SpreadPick.capture(it, spreadChoice) }
             gate.markCaptured(
                 snapshot,
                 SystemClock.elapsedRealtime(),
@@ -252,7 +264,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
             captureScope.launch {
                 var prepared: cn.paperforge.app.data.LocalTaskRow? = null
                 try {
-                    val row = vm.prepareCapture(doc.id, atShutter, targetAtShutter)
+                    val row = vm.prepareCapture(doc.id, atShutter, targetAtShutter, pagePick = pagePick)
                     prepared = row
                     imageCapture.takePicture(
                         ImageCapture.OutputFileOptions.Builder(
@@ -721,7 +733,22 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                                                     cn.paperforge.app.imaging.DetectionResult(null, 0f, "full-frame-setting")
                                                                 else cn.paperforge.app.imaging.EdgeQuad
                                                                     .liveSteady(upright)
-                                                            val detected = detection.quad
+                                                            // An open book in 扫描文档 mode: the page chosen with 只要这一页 (or aimed at) is the outline. The strict
+                                                            // gutter mark can miss a frame; for 0.8 s the last gutter stands in while the outline has not moved, so
+                                                            // the outline does not flicker between one page and two.
+                                                            val spreadSeen =
+                                                                detection.quad
+                                                                    ?.takeIf { UserSettings.string("captureMode", "document") == "document" }
+                                                                    ?.let { q ->
+                                                                        val noted = detection.notes[cn.paperforge.app.imaging.SpreadGutter.NOTE]
+                                                                        val recent = lastGutter.get()?.takeIf { (_, at, time) -> now - time < 800 && q.points.zip(at.points).all { (a, b) -> hypot(a.x - b.x, a.y - b.y) <= .05f } }
+                                                                        when {
+                                                                            noted != null -> cn.paperforge.app.model.SpreadPick.of(q, noted)?.also { lastGutter.set(Triple(noted, q, now)) }
+                                                                            recent != null -> cn.paperforge.app.model.SpreadPick.of(q, recent.first)
+                                                                            else -> null
+                                                                        }
+                                                                    }
+                                                            val detected = spreadSeen?.let { cn.paperforge.app.model.SpreadPick.shown(it, spreadChoiceNow.get()) } ?: detection.quad
                                                             val frameWidth = upright.cols()
                                                             val frameHeight = upright.rows()
                                                             val sensorNs = image.imageInfo.timestamp
@@ -818,6 +845,15 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                                                             )
                                                                         }
                                                                     rawQuad = detected
+                                                                    if (spreadSeen != null) {
+                                                                        liveSpread = spreadSeen
+                                                                        liveSpreadAt = now
+                                                                    } else if (liveSpread != null && now - liveSpreadAt > 1500) {
+                                                                        // The book has left the view: the next one is preselected by aim again.
+                                                                        liveSpread = null
+                                                                        spreadChoice = null
+                                                                        spreadChoiceNow.set(null)
+                                                                    }
                                                                     edgeConfidence =
                                                                         detection.confidence
                                                                     edgeSure =
@@ -1116,6 +1152,12 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
             }
         },
         feedback = {
+            liveSpread?.takeIf { replacement == null && !keepFullFrame }?.let { live ->
+                SpreadPickChips(live, spreadChoice) { choice ->
+                    spreadChoice = choice
+                    spreadChoiceNow.set(choice)
+                }
+            }
             CaptureSavedFeedback(savedSerial, savedMessage)
             val hint = cameraError ?: qualityHint.takeIf { it.isNotBlank() }
             if (hint != null)
