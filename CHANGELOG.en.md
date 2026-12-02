@@ -4,6 +4,21 @@
 
 Notes for versions before 2.0.0 are in Chinese in [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.3 · 2026-12-01
+
+A maintenance release after 2.1.2 (internal build 20046) that improves cropping, flattening and page proportions. Install it over 2.1.2: documents, settings and backups are kept.
+
+### Cropping
+
+- Fixed: on some pages 裁剪与旋转 (Crop & Rotate) showed the finished black-and-white page instead of the original photo, so the crop could not be widened back to the whole photo. It happened when a finished page was turned, auto-oriented, run through text recognition (which can turn and straighten it), split as a book spread or re-detected. Crop & Rotate now always opens the original photo while it exists, turned and cropped the way the page is now; crops that were saved onto the finished page because of this go back onto the photo too.
+- Fixed: the bottom edge of the 外扩 / 内缩 / 重置 and 原比例 / A4/A5 / 方形 / 证件 buttons on the crop screen was cut off, more so with larger fonts. The buttons now sit whole below the photo, which takes the remaining height, and 按位置调整 joins the 外扩 / 内缩 / 重置 row. Short windows such as landscape still scroll as a whole.
+- Smoother corner dragging: a finger move redraws only the loupe, and the page updates when the finger lifts.
+
+### Flattening and page proportions
+
+- Fixed: a curled or folded ruled page came out with its rules fanned and the page still bowed. Strongly bent ruled pages are no longer given a whole-page perspective correction first, and rules that tilt at a fold are still recognised instead of being cut into pieces.
+- Fixed: wrong width-to-height ratios on tilted photos. A page tilted in one direction only (shot from above, leaning slightly forward) could come out about 17% too wide, and small errors in the detected edges were amplified by the camera focal-length estimate (a few pages came out over 40% too wide). The estimate is now used only when it agrees with the lens recorded in the photo (or a typical phone main camera); otherwise that lens is used.
+
 ## 2.1.2 · 2026-11-28
 
 A maintenance release after 2.1.1 (internal build 20045) that improves LAN transfer and cropping. Install it over 2.1.1: documents, settings and backups are kept.
