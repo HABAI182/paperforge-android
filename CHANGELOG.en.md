@@ -4,6 +4,28 @@
 
 Notes for versions before 2.0.0 are in Chinese in [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.4 · 2026-12-03
+
+A maintenance release after 2.1.3 (internal build 20047) that improves shooting open books, how the outline follows the page, and cleanup of update downloads. Install it over 2.1.3: documents, settings and backups are kept.
+
+### Upgrade note
+
+- The camera now starts in 手动 (manual) mode. On upgrade the camera is switched to 手动 once: the stored 自动 was the old default, not a choice you made. To shoot automatically, tap 自动 on the camera screen or turn on 默认自动拍摄 in settings. The 日常文档 preset is now manual; the 票据 preset still shoots automatically.
+
+### Camera and outline
+
+- Open books and notebooks (扫描文档 mode): when both facing pages are in view, the camera shows 只要这一页 / 两页都要. The page under the frame centre is preselected (both pages when the centre is near the gutter), and the outline follows the choice; a tap holds until the book leaves the view. A capture with 只要这一页 keeps that page only where the photo's gutter is certain; otherwise the whole spread is kept and the editor asks. Retakes, gallery imports and 书本 mode are unchanged.
+- Aimed at one page with part of the neighbouring page in view, the camera also offers the choice, with 两页都要 preselected: unless you tap 只要这一页, the capture is the same as before.
+- Fixed: on an open notebook whose facing page is lifted and cut off by the frame, the outline took in the other page as well. It is now cut along this page's own edge, and the gutter is marked even where there is no spine shadow.
+- Turning from an open book to one page, the outline switches sooner: when detections flicker between two pages and one, it no longer lags behind, and the page seen again within 1.5 s confirms the switch. A stray frame or two still never moves the outline.
+- While the phone moves or refocuses, blurred or out-of-focus preview frames no longer update the outline, so it does not jump onto the desk or a laptop beside the page; it follows again as soon as the phone is steady. In dim light this check does less and the camera behaves as before. Captures and crops are unchanged.
+- Fixed: the outline stayed over a book that had moved while a photo was being processed. With no fresh detection for 0.9 s, the outline is taken off.
+
+### Check for updates
+
+- Every downloaded update (about 190 MB each) used to stay on the phone. 检查更新 gains a 历史安装包 section that shows how many old update APKs there are and their size, with a 清理历史安装包 button. The confirmation says what stays (downloads in progress, resumable ones, newer versions not yet installed), and a result line shows the space freed.
+- Each time 检查更新 opens, update APKs for the installed version or older are removed on their own (the system would refuse to install them), and the screen shows the space freed.
+
 ## 2.1.3 · 2026-12-01
 
 A maintenance release after 2.1.2 (internal build 20046) that improves cropping, flattening and page proportions. Install it over 2.1.2: documents, settings and backups are kept.
