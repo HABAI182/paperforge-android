@@ -32,6 +32,12 @@ import org.opencv.imgproc.Imgproc
  * 3 keeps the right page it already found. Shots 1 and 2 are kept as the whole visible spread: in these frames the
  * gutter shows neither a shadow nor an edge in the network's boundary map (known open; the photo of shot 1 does show
  * it and is cut). They are held to that outline so a change to them is seen.
+ *
+ * Frame 6 (the screenshot at 09:18): an engineering-drawing workbook next to a laptop, its facing page flipped up
+ * at the top of the frame. Taken from the attached copy of the screenshot (909 x 2000, scaled to the phone's
+ * 1264 x 2780). Held to today's outline like frames 1 and 2: the boundary map draws this page's left, right and
+ * bottom edges but not the fold to the flipped page (support 0.04 along it at the faint cut), so there is no line
+ * to cut along.
  */
 @RunWith(AndroidJUnit4::class)
 class Ace5OpenBookTest {
@@ -47,6 +53,7 @@ class Ace5OpenBookTest {
             "frame4.jpg" to (q(.3695f, .2188f, .9923f, .3127f, 1f, .8311f, .0373f, .7865f) to true),
             "frame5.jpg" to (q(.3401f, .3359f, .9967f, .3466f, .9751f, .8311f, .0954f, .7969f) to true),
             "capture1-upright.jpg" to (q(.0462f, .5964f, .581f, .2051f, .9421f, .3883f, .5448f, .8936f) to true),
+            "frame6.jpg" to (q(.2747f, .0637f, .6668f, .0027f, .4919f, .9107f, .2526f, .9259f) to false),
         )
 
     private fun iou(a: Quad, b: Quad, w: Int, h: Int): Double {
