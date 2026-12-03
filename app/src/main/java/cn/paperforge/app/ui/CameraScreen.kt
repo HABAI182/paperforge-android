@@ -143,7 +143,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(250)
-            if ((overlay != null || quad != null) && SystemClock.elapsedRealtime() - rawAt > 900) {
+            if ((overlay != null || quad != null) && SystemClock.elapsedRealtime() - rawAt > LiveFrameGate.STALE_CLEAR_MS) {
                 overlay = null
                 quad = null
                 reference = null
@@ -215,6 +215,10 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
             UserSettings[SettingKeys.OutlineSwitchFrames].roundToInt(),
         )
     }
+    // A blurred or moving preview frame leaves the outline where it is (LiveFrameGate); the session's per-frame
+    // exposure time and autofocus state feed it.
+    val liveGate = remember { LiveFrameGate() }
+    val frameResults = remember { LiveFrameResults() }
     val qualityTracker = remember { CaptureQualityTracker() }
     var qualityHint by remember { mutableStateOf("") }
     var focusReady by remember { mutableStateOf(false) }
@@ -658,7 +662,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                                     )
                                                     .build()
                                             val a =
-                                                ImageAnalysis.Builder()
+                                                frameResults.attach(ImageAnalysis.Builder())
                                                     .setTargetRotation(displayRotation)
                                                     .setResolutionSelector(selector)
                                                     .setOutputImageFormat(
@@ -703,6 +707,28 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                                                 y * crop.width() * 4,
                                                                 crop.width() * 4,
                                                             )
+                                                        }
+                                                        // A frame blurred by the camera's motion or focus
+                                                        // doesn't move the outline: it stays where the last
+                                                        // sharp frame put it, and goes after
+                                                        // STALE_CLEAR_MS if the camera keeps moving. Nothing
+                                                        // else about the frame is used (LiveFrameGate).
+                                                        if (!UserSettings[SettingKeys.KeepFullFrame]) {
+                                                            val sensor = image.imageInfo.timestamp
+                                                            val reported = frameResults.at(sensor)
+                                                            val verdict =
+                                                                liveGate.check(
+                                                                    bytes,
+                                                                    crop.width(),
+                                                                    crop.height(),
+                                                                    sensor / 1_000_000,
+                                                                    reported?.exposureMs,
+                                                                    reported?.focusing == true,
+                                                                    image.width.toLong() * 10000 +
+                                                                        image.height * 10 +
+                                                                        image.imageInfo.rotationDegrees,
+                                                                )
+                                                            if (!verdict.update) return@setAnalyzer
                                                         }
                                                         val mat =
                                                             Mat(
@@ -1079,6 +1105,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                 capture = null
                                 gate.reset()
                                 outline.reset()
+                                liveGate.reset()
                                 overlay = null
                                 rawQuad = null
                                 reference = null
