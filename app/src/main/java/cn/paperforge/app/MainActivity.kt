@@ -507,7 +507,10 @@ class MainActivity : ComponentActivity() {
                         vm.closeAssembly()
                         return@back
                     }
-                    if (screen != "profiles") vm.replacement.value = null
+                    if (screen != "profiles") {
+                        vm.replacement.value = null
+                        vm.insertAfter.value = null
+                    }
                     if (screen in listOf("reader", "editor")) {
                         vm.closeDocument()
                         return@back

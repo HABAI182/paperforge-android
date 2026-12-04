@@ -408,6 +408,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val replacement = MutableStateFlow<String?>(null)
+
+    /**
+     * 在本页后插入拍摄: the page the next capture goes after; it moves to each new shot, so a run stays in order.
+     * Cleared when the camera closes, like [replacement].
+     */
+    val insertAfter = MutableStateFlow<String?>(null)
     val mergeSources = MutableStateFlow<List<DocumentRow>>(emptyList())
     val passwordRequest = MutableStateFlow<Uri?>(null)
     val outputLocked = MutableStateFlow(false)
@@ -692,6 +698,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         replacementId: String? = null,
         file: File = repo.captureFile(documentId),
         pagePick: String? = null,
+        insertAfterId: String? = null,
     ) =
         cn.paperforge.app.imaging.CaptureTasks.prepare(
             repo,
@@ -700,6 +707,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             replacementId,
             file,
             pagePick = pagePick,
+            insertAfter = insertAfterId.takeIf { replacementId == null },
         )
 
     fun captureReady(row: LocalTaskRow) {

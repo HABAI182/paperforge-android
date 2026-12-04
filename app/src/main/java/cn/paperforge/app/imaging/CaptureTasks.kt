@@ -54,6 +54,7 @@ object CaptureTasks {
         file: File = repo.captureFile(documentId),
         galleryImport: Boolean = false,
         pagePick: String? = null,
+        insertAfter: String? = null,
     ): LocalTaskRow =
         withContext(Dispatchers.IO) {
             repo.database.withTransaction {
@@ -64,6 +65,7 @@ object CaptureTasks {
                 val existing = pages.firstOrNull { it.id == target }
                 val position =
                     existing?.position
+                        ?: insertionSlot(repo, documentId, pages, insertAfter)
                         ?: (maxOf(
                             pages.maxOfOrNull { it.position } ?: -1,
                             repo.dao.reservedCapturePosition(documentId) ?: -1,
@@ -110,6 +112,35 @@ object CaptureTasks {
                 row
             }
         }
+
+    /**
+     * 在本页后插入拍摄: the slot right after [anchor], made free now, at the shutter, so the page lands there when the
+     * photo is accepted and every later step (which writes the task's position) keeps it there. The anchor is a page or
+     * a capture still on its way (the previous shot of the same run), so a run of shots stays in order. Null, and the
+     * capture goes to the end as before, when there is no anchor or it is gone. Runs inside prepare's transaction.
+     */
+    private suspend fun insertionSlot(
+        repo: Repository,
+        documentId: String,
+        pages: List<PageRow>,
+        anchor: String?,
+    ): Int? {
+        if (anchor == null) return null
+        val after =
+            pages.firstOrNull { it.id == anchor }?.position
+                ?: repo.dao
+                    .tasksForDocument(documentId)
+                    .firstOrNull {
+                        it.type == "CAPTURE" && it.targetPageId == null && it.pageId == anchor &&
+                            it.state in LocalTaskRow.active
+                    }
+                    ?.position
+                ?: return null
+        val slot = after + 1
+        repo.dao.shiftPagesFrom(documentId, slot)
+        repo.dao.shiftReservedCapturesFrom(documentId, slot)
+        return slot
+    }
 
     suspend fun accept(repo: Repository, id: String, retry: Boolean = false) =
         withContext(Dispatchers.IO) {

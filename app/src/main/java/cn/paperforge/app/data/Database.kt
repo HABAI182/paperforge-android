@@ -193,6 +193,16 @@ interface DocumentDao {
     )
     suspend fun reservedCapturePosition(id: String): Int?
 
+    /** Makes room at [from]: every page at or after it moves down one. */
+    @Query("UPDATE pages SET position=position+1 WHERE documentId=:id AND position>=:from")
+    suspend fun shiftPagesFrom(id: String, from: Int)
+
+    /** The same for captures still on their way, so a reserved slot keeps its place among the pages. */
+    @Query(
+        "UPDATE local_tasks SET position=position+1 WHERE documentId=:id AND type='CAPTURE' AND targetPageId IS NULL AND state IN ('CAPTURING','QUEUED','RUNNING') AND position>=:from"
+    )
+    suspend fun shiftReservedCapturesFrom(id: String, from: Int)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putDocument(doc: DocumentRow)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putPageRaw(page: PageRow)

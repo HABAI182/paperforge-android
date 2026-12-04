@@ -244,7 +244,10 @@ fun EditorScreen(vm: MainViewModel, onImport: () -> Unit) {
             when (action) {
                 "back" -> vm.closeDocument()
                 "tasks" -> vm.screen.value = "tasks"
-                "capture" -> vm.screen.value = "capture"
+                "capture" -> {
+                    vm.insertAfter.value = null
+                    vm.screen.value = "capture"
+                }
                 "addPageSheet" -> addPage = true
                 "import" -> onImport()
                 "pages" -> vm.screen.value = "pages"
@@ -591,7 +594,10 @@ fun EditorScreen(vm: MainViewModel, onImport: () -> Unit) {
             hasActive = active != null,
             busy = busy,
             onDismiss = { addPage = false },
-            onCapture = { vm.screen.value = "capture" },
+            onCapture = {
+                vm.insertAfter.value = null
+                vm.screen.value = "capture"
+            },
             onImport = onImport,
             onLibrary = { libraryPages.launch(arrayOf("image/*")) },
             onRetake = {
@@ -599,6 +605,13 @@ fun EditorScreen(vm: MainViewModel, onImport: () -> Unit) {
                 vm.screen.value = "capture"
             },
             onDuplicate = { active?.let { vm.duplicate(it) } },
+            onInsertAfter = {
+                active?.let {
+                    vm.replacement.value = null
+                    vm.insertAfter.value = it.id
+                    vm.screen.value = "capture"
+                }
+            },
         )
     val document = doc
     if (receipts && document != null) ReceiptDocumentDialog(vm, document) { receipts = false }

@@ -65,6 +65,7 @@ internal fun scanToolDescription(label: String): ToolCapability =
                     "票据" in label -> "从识别文字提取字段，人工核对后导出 CSV / XLSX。"
                     "高清" in label || "修复" in label -> "可调强度、自动预览、原图对照，另存处理副本。"
                     "裁" in label || "曲面" in label -> "调整页面边界或曲面几何，先预览再应用；可撤销。"
+                    "插入" in label -> "新拍的页面依次排在当前页之后，不必再拖动排序；可撤回。"
                     else -> "操作当前扫描文档；在功能页选择处理范围和保存方式。"
                 },
                 androidx.compose.material.icons.Icons.Default.Description,

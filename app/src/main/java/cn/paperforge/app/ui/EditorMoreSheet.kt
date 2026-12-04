@@ -173,6 +173,7 @@ fun EditorAddPageSheet(
     onLibrary: () -> Unit,
     onRetake: () -> Unit,
     onDuplicate: () -> Unit,
+    onInsertAfter: () -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -199,6 +200,10 @@ fun EditorAddPageSheet(
                 onImport()
             }
             if (hasActive) {
+                MoreItem("在本页后插入拍摄", !busy) {
+                    onDismiss()
+                    onInsertAfter()
+                }
                 MoreItem("重拍本页（替换当前页）", !busy) {
                     onDismiss()
                     onRetake()

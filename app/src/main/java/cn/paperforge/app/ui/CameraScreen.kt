@@ -133,6 +133,9 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
     var exposure by remember { mutableFloatStateOf(0f) }
     var light by remember { mutableFloatStateOf(128f) }
     val replacement by vm.replacement.collectAsState()
+    val insertAfter by vm.insertAfter.collectAsState()
+    // The page the last inserted shot became: the thumbnail shows it, not the document's last page.
+    var insertedPageId by remember { mutableStateOf<String?>(null) }
     // The camera is bound once the screen's entrance has finished. Binding (three use cases, the photo pipeline at full
     // size) blocks the main thread for a few hundred milliseconds; started at once it fell inside the 460 ms expansion
     // from the Scan button, and the transition visibly stuttered. The dark preview for those frames reads as the camera
@@ -267,6 +270,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                     atShutter?.quad ?: rawQuad
                 else null
             val targetAtShutter = vm.replacement.value
+            val insertAtShutter = vm.insertAfter.value.takeIf { targetAtShutter == null }
             // 只要这一页 on an open book: this capture keeps that page (see CaptureTasks.prepare).
             val pagePick =
                 liveSpread
@@ -281,8 +285,20 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
             captureScope.launch {
                 var prepared: cn.paperforge.app.data.LocalTaskRow? = null
                 try {
-                    val row = vm.prepareCapture(doc.id, atShutter, targetAtShutter, pagePick = pagePick)
+                    val row =
+                        vm.prepareCapture(
+                            doc.id,
+                            atShutter,
+                            targetAtShutter,
+                            pagePick = pagePick,
+                            insertAfterId = insertAtShutter,
+                        )
                     prepared = row
+                    // The next shot of this run goes after this one.
+                    if (insertAtShutter != null && vm.insertAfter.value == insertAtShutter) {
+                        vm.insertAfter.value = row.pageId
+                        insertedPageId = row.pageId
+                    }
                     imageCapture.takePicture(
                         ImageCapture.OutputFileOptions.Builder(
                                 cn.paperforge.app.imaging.CaptureTasks.raw(row)
@@ -295,6 +311,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                 taking = false
                                 savedMessage =
                                     if (targetAtShutter != null) "本页已重拍"
+                                    else if (insertAtShutter != null) "已插入为第 ${row.position + 1} 页"
                                     else "已拍下第 ${row.position + 1} 页"
                                 savedSerial++
                                 if (UserSettings[SettingKeys.Haptics])
@@ -374,7 +391,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
         }
     }
     val latestTakePhoto by rememberUpdatedState(captureNow)
-    val lastPage = pages.lastOrNull()
+    val lastPage = pages.firstOrNull { it.id == insertedPageId } ?: pages.lastOrNull()
     val editCapturedPage: (cn.paperforge.app.data.PageRow) -> Unit = { page ->
         previewPageId = null
         vm.replacement.value = null
@@ -480,6 +497,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
         TextButton(
             onClick = {
                 vm.replacement.value = null
+                vm.insertAfter.value = null
                 vm.screen.value = "editor"
             },
             enabled = pages.isNotEmpty() && !busy,
@@ -521,13 +539,18 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                     onClick =
                         returnAction {
                             vm.replacement.value = null
+                            vm.insertAfter.value = null
                             vm.screen.value = if (pages.isEmpty()) "home" else "editor"
                         }
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Color.White)
                 }
                 Text(
-                    if (replacement == null) "扫描" else "重拍本页",
+                    when {
+                        replacement != null -> "重拍本页"
+                        insertAfter != null -> "插入新页"
+                        else -> "扫描"
+                    },
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
