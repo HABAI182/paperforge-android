@@ -27,7 +27,7 @@ import org.junit.Test
 
 /**
  * The polished screens at the system font sizes people use (100 %, 115 %, 130 %), with the phone's language list
- * Chinese-first / English-second (the case that showed English buttons) and English-only:
+ * Chinese-first / English-second (the reported case) and English-only:
  * - Android resolves the Chinese strings for [zh-CN, en-US] and [zh-TW, en-US], English for [en-US, zh-CN];
  * - About: both pills show their whole label in at most two lines and stay inside the dialog;
  * - export dialog, 设置 · 扫描与拍摄 and 检查更新 (with a failed download row): no button is cut off.

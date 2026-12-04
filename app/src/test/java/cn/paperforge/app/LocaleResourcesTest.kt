@@ -7,11 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Keeps the three string folders in step.
+ * Keeps the three string folders in step: `values-zh` is an exact copy of the Chinese default, so Chinese never depends
+ * on the default folder winning Android's locale matching, and `values-en` translates every key.
  *
- * Android walks the phone's whole locale list before it uses `values/`. With [zh-CN, en-US] and no `values-zh`, it picked
- * `values-en`, so a Chinese phone showed English buttons. `values-zh` must stay an exact copy of the Chinese default, and
- * `values-en` must translate every key.
+ * Note: on the emulator, v2.1.4 (no `values-zh`) already resolved Chinese for [zh-CN,en-US], [zh-TW,en-US] and
+ * [zh-Hans-CN,en-GB] (the APK lists zh-rCN/HK/TW from libraries), so this folder is a guard, not a reproduced fix for
+ * the English About pills reported on a phone.
  */
 class LocaleResourcesTest {
     private val res = File("src/main/res")

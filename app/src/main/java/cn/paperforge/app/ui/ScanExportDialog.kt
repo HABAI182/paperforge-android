@@ -173,6 +173,17 @@ fun ScanExportDialog(
                         }
                     }
                 }
+                TextButton(
+                    onClick = {
+                        options = ScanExportOptions()
+                        selectedPreset = "默认"
+                        notice = ""
+                        searchableTouched = true
+                    },
+                    modifier = Modifier.testTag("export-reset"),
+                ) {
+                    Text("恢复默认")
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -187,17 +198,6 @@ fun ScanExportDialog(
                     }
                 }
 
-                TextButton(
-                    onClick = {
-                        options = ScanExportOptions()
-                        selectedPreset = "默认"
-                        notice = ""
-                        searchableTouched = true
-                    },
-                    modifier = Modifier.testTag("export-reset"),
-                ) {
-                    Text("恢复默认")
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         options.searchable && options.format == "PDF",
