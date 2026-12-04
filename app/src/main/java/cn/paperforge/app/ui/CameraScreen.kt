@@ -557,32 +557,22 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                FilterChip(
+                CameraChip(
                     selected = auto,
-                    colors =
-                        FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF24302D),
-                            selectedContainerColor = Color(0xFF235A4A),
-                        ),
                     onClick = {
                         auto = !auto
                         prefs.edit().putBoolean("auto", auto).apply()
                         UserSettings.set(SettingKeys.AutoShutter, auto)
                         gate.reset(clearCaptured = true)
                     },
-                    label = { Text(if (auto && !keepFullFrame) "自动" else if (auto) "自动·暂停" else "手动", color = Color.White) },
+                    label = if (auto && !keepFullFrame) "自动" else if (auto) "自动·暂停" else "手动",
                 )
-                FilterChip(
+                CameraChip(
                     selected = keepFullFrame,
                     modifier =
                         Modifier.padding(start = 4.dp).testTag("camera-full-frame").semantics {
                             stateDescription = if (keepFullFrame) "不裁切，保留整张照片" else "自动裁切纸边"
                         },
-                    colors =
-                        FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF24302D),
-                            selectedContainerColor = Color(0xFF6A4B16),
-                        ),
                     onClick = {
                         val next = !keepFullFrame
                         UserSettings.set(SettingKeys.KeepFullFrame.name, next)
@@ -594,7 +584,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                             )
                             .show()
                     },
-                    label = { Text(if (keepFullFrame) "不裁切" else "自动裁切", color = Color.White) },
+                    label = if (keepFullFrame) "不裁切" else "自动裁切",
                 )
                 IconButton(onClick = { controls = !controls }) {
                     Icon(Icons.Default.Tune, "扫描设置", tint = Color.White)

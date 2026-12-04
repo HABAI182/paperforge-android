@@ -746,7 +746,7 @@ fun HomeScreen(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = MaterialTheme.shapes.medium,
                             )
                         }
                     if (tab < 2 && !inTrash)
@@ -1667,7 +1667,7 @@ private fun rememberHomeScroll(vm: MainViewModel, key: String): LazyListState {
 @Composable
 internal fun StatusTag(label: String) {
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(5.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .75f),
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {

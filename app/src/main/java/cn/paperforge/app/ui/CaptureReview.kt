@@ -89,7 +89,7 @@ internal fun CaptureRecentPage(
             Surface(
                 onClick = onPreview,
                 enabled = enabled,
-                shape = RoundedCornerShape(8.dp),
+                shape = MaterialTheme.shapes.small,
                 color = Color.White,
             ) {
                 Box(Modifier.size(64.dp, 78.dp), contentAlignment = Alignment.Center) {
@@ -236,7 +236,7 @@ internal fun CapturePagePreview(
                                 .testTag("capture-preview-edge")
                                 .padding(16.dp),
                         color = Color.Black.copy(alpha = .66f),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = MaterialTheme.shapes.large,
                     ) {
                         Text(
                             hint,

@@ -57,7 +57,7 @@ internal fun SectionCardGrid(
                                     scaleX = press
                                     scaleY = press
                                 },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = MaterialTheme.shapes.large,
                         border =
                             if (section.id == selectedId)
                                 BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
@@ -97,7 +97,7 @@ internal fun SectionCardGrid(
                             ) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondaryContainer,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = MaterialTheme.shapes.small,
                                 ) {
                                     Icon(
                                         section.icon,
@@ -129,7 +129,7 @@ internal fun SectionCardGrid(
 @Composable
 internal fun PreferenceBlock(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -157,7 +157,7 @@ internal fun SpaciousToolDialog(
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(horizontal = 12.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = MaterialTheme.shapes.extraLarge,
         ) {
             BoxWithConstraints {
                 val compact = maxHeight < 420.dp && LocalDensity.current.fontScale > 1.3f

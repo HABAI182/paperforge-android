@@ -2,7 +2,6 @@ package cn.paperforge.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,24 +20,18 @@ import cn.paperforge.app.model.SpreadPick
 @Composable
 internal fun SpreadPickChips(live: SpreadPick.Live, choice: String?, onChoice: (String) -> Unit) {
     val effective = SpreadPick.effective(live, choice)
-    val colors =
-        FilterChipDefaults.filterChipColors(
-            containerColor = Color(0xFF24302D),
-            selectedContainerColor = Color(0xFF235A4A),
-        )
     Row(
-        Modifier.background(Color.Black.copy(alpha = .55f), RoundedCornerShape(20.dp))
+        Modifier.background(Color.Black.copy(alpha = .55f), MaterialTheme.shapes.large)
             .padding(horizontal = 10.dp, vertical = 2.dp)
             .testTag("spread-pick"),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("打开的书", color = Color.White, style = MaterialTheme.typography.labelMedium)
-        FilterChip(
+        CameraChip(
             selected = effective != SpreadPick.BOTH,
             onClick = { onChoice(SpreadPick.PAGE) },
-            label = { Text("只要这一页", color = Color.White) },
-            colors = colors,
+            label = "只要这一页",
             modifier =
                 Modifier.testTag("spread-page").semantics {
                     stateDescription =
@@ -49,12 +42,36 @@ internal fun SpreadPickChips(live: SpreadPick.Live, choice: String?, onChoice: (
                         }
                 },
         )
-        FilterChip(
+        CameraChip(
             selected = effective == SpreadPick.BOTH,
             onClick = { onChoice(SpreadPick.BOTH) },
-            label = { Text("两页都要", color = Color.White) },
-            colors = colors,
+            label = "两页都要",
             modifier = Modifier.testTag("spread-both"),
         )
     }
+}
+
+/**
+ * The one chip style over the viewfinder (自动/手动, 不裁切, 只要这一页/两页都要): the same dark container, the same
+ * selected green, the theme's large corner and white text, so the controls read as one set.
+ */
+@Composable
+internal fun CameraChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, color = Color.White) },
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        colors =
+            FilterChipDefaults.filterChipColors(
+                containerColor = Color(0xFF24302D),
+                selectedContainerColor = Color(0xFF235A4A),
+            ),
+    )
 }

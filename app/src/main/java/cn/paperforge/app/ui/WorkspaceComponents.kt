@@ -118,7 +118,7 @@ internal fun LazyListScope.workspaceContent(
                     IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, "清空搜索") }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth().rootSwipeInput(),
         )
     }
@@ -157,7 +157,7 @@ internal fun LazyListScope.workspaceContent(
                                         Modifier.weight(1f)
                                             .height(quickHeight)
                                             .then(navigation.modifier),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     contentPadding =
                                         PaddingValues(horizontal = 12.dp, vertical = 14.dp),
                                 ) {
@@ -326,7 +326,7 @@ internal fun WorkspaceToolRow(
         onClick = navigation.onClick,
         modifier = navigation.modifier,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors =
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -427,7 +427,7 @@ internal fun SettingsHub(vm: MainViewModel, onAbout: () -> Unit, onUpdates: () -
             androidx.compose.foundation.Image(
                 painterResource(cn.paperforge.app.R.drawable.brand_logo_source),
                 null,
-                Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
+                Modifier.size(56.dp).clip(MaterialTheme.shapes.medium),
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -446,7 +446,7 @@ internal fun SettingsHub(vm: MainViewModel, onAbout: () -> Unit, onUpdates: () -
             FilledTonalButton(
                 onClick = onUpdates,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
                 Text("检查更新")
             }
@@ -489,7 +489,7 @@ internal fun SettingsHub(vm: MainViewModel, onAbout: () -> Unit, onUpdates: () -
 private fun SectionNavigationRow(section: WorkspaceSection, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors =
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {

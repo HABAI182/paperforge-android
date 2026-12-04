@@ -193,7 +193,7 @@ private fun LibraryMenu(
         onDismiss,
         modifier = Modifier.heightIn(max = 360.dp).widthIn(min = 168.dp),
         offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
         tonalElevation = 3.dp,
         shadowElevation = 8.dp,
     ) {
