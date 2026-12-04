@@ -148,7 +148,7 @@ fun AutoExportScreen(vm: MainViewModel) {
                                 }
                             }
                             Text(
-                                "扫描页：${rule.export.optString("paper","Auto")} · 质量 ${rule.export.optInt("quality",90)} · ${if(rule.export.optBoolean("searchable",true)) "含 OCR 文字层" else "仅页面图像"}",
+                                "扫描页：${rule.export.optString("paper","Auto")} · 质量 ${rule.export.optInt("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY)} · ${if(rule.export.optBoolean("searchable", false)) "含 OCR 文字层" else "仅页面图像"}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Text(

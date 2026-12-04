@@ -157,7 +157,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         "次",
                         hint = "画面换成另一页时，连续看到几次才切换；越大越不易误跳。",
                     )
-                    SettingToggle("默认自动拍摄", "autoShutter", false, hint = "打开相机就是自动模式：纸张对准、拿稳后自动拍下。")
+                    SettingToggle("默认自动拍摄", "autoShutter", false, hint = "打开后，相机一开就是自动模式：对准纸张、拿稳后自动拍下。关闭时手动拍摄（默认）。")
                     SettingToggle(
                         "翻页后自动拍下一页",
                         "turnRearm",
@@ -191,7 +191,12 @@ fun SettingsScreen(vm: MainViewModel) {
                         true,
                         hint = "关闭后，拍下的照片会重新找一次纸边。",
                     )
-                    SettingToggle("默认不裁切（拍照与导入保留全图，不找纸边，自动拍摄暂停）", "keepFullFrame", false)
+                    SettingToggle(
+                        "默认不裁切",
+                        "keepFullFrame",
+                        false,
+                        hint = "拍照与导入都保留整张照片，不找纸边；自动拍摄会暂停。",
+                    )
                     SettingToggle("显示纸边框", "showOutline", true, hint = "取景时在找到的纸张四周画出边框。")
                     SettingToggle("自动拍摄检查模糊与亮度", "strictQuality", false, hint = "太糊、太暗或太亮时先不拍，等画面合格。")
                     SettingSlider(
@@ -301,7 +306,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 val userFonts = remember(fontsRevision) { runCatching { cn.paperforge.app.pdf.FontStore.installed(context).size }.getOrDefault(0) }
                 PreferenceBlock("PDF 编辑字体") {
                     Text(
-                        "编辑 PDF 文字时，原文件的字体可能没有嵌入或不能改写。可在这里下载开源字体（思源黑体、思源宋体、与 Arial/Times 等宽的 Arimo/Tinos 等），或从手机导入 .ttf 字体。下载经多个来源自动切换，并逐个校验文件。",
+                        "编辑 PDF 文字时，原文件的字体可能没有嵌入或不能改写。可在这里下载开源字体（思源黑体、思源宋体、字宽与 Arial、Times 相同的 Arimo、Tinos 等），或从手机导入 .ttf 字体。下载经多个来源自动切换，并逐个校验文件。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

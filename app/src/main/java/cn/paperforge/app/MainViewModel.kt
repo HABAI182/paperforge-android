@@ -643,15 +643,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         shareStatus.value = "正在读取分享的文件…"
         viewModelScope.launch {
             try {
-                ShareEnhance.prune(getApplication())
+                // Copying, de-watermarking and compressing a shared PDF is blocking file work: off the main thread.
                 val result =
-                    ShareEnhance.process(
-                        getApplication(),
-                        uri,
-                        removeWatermark = UserSettings[SettingKeys.ShareRemoveWatermark],
-                        compress = UserSettings[SettingKeys.ShareCompress],
-                    ) { stage ->
-                        shareStatus.value = stage
+                    withContext(Dispatchers.IO) {
+                        ShareEnhance.prune(getApplication())
+                        ShareEnhance.process(
+                            getApplication(),
+                            uri,
+                            removeWatermark = UserSettings[SettingKeys.ShareRemoveWatermark],
+                            compress = UserSettings[SettingKeys.ShareCompress],
+                        ) { stage ->
+                            shareStatus.value = stage
+                        }
                     }
                 shareReady.value = result.file
             } catch (e: Exception) {

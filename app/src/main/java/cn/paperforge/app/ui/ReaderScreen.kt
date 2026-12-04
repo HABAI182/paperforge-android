@@ -1184,19 +1184,13 @@ private fun ReaderContent(vm: MainViewModel, onShare: (File) -> Unit) {
                     value = jumpText,
                     onValueChange = { jumpText = it },
                     singleLine = true,
-                    label = { Text("物理页 1 – ${session?.count ?: 0}，或标签:iii") },
+                    label = { Text("页码 1–${session?.count ?: 0}，或页标签（如 iii）") },
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val label =
-                            documentInfo.labels.indexOfFirst {
-                                it.equals(jumpText.removePrefix("标签:"), true)
-                            }
-                        val n =
-                            if (jumpText.startsWith("标签:")) (label + 1).takeIf { it > 0 }
-                            else jumpText.toIntOrNull() ?: (label + 1).takeIf { it > 0 }
+                        val n = pageJumpTarget(jumpText, documentInfo.labels)
                         val s = session
                         if (n != null && s != null && n in 1..s.count) {
                             goTo(n - 1)
@@ -1341,4 +1335,17 @@ private fun ReaderContent(vm: MainViewModel, onShare: (File) -> Unit) {
             },
             confirmButton = { TextButton(onClick = { thumbnails = false }) { Text("关闭") } },
         )
+}
+
+/**
+ * 跳到页码: the 1-based page for [input]. A number is a physical page; anything else, with or without a
+ * 标签: / 标签： prefix (a Chinese keyboard types the full-width colon), is matched against the page labels.
+ * Null when nothing matches; the caller checks the range.
+ */
+internal fun pageJumpTarget(input: String, labels: List<String>): Int? {
+    val text = input.trim()
+    val prefixed = text.startsWith("标签:") || text.startsWith("标签：")
+    val wanted = if (prefixed) text.substring(3).trim() else text
+    val label = labels.indexOfFirst { it.equals(wanted, true) }.takeIf { it >= 0 }?.plus(1)
+    return if (prefixed) label else wanted.toIntOrNull() ?: label
 }

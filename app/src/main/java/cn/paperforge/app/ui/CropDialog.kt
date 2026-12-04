@@ -153,7 +153,7 @@ fun CropDialog(
                         if (!embedded)
                             Text("沿纸边拖动四角或整边", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "拖动圆圈或边线中段，圆圈中心就是角点；松手后可用方向键微调。",
+                            "拖动圆圈或边线中段，圆圈中心就是纸角；松手后可用方向键微调。",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Box(
