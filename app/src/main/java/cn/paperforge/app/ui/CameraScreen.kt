@@ -1292,7 +1292,7 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(bottom = 16.dp),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(
                             onClick = {
                                 controls = false

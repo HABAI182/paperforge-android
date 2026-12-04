@@ -173,9 +173,9 @@ fun ScanExportDialog(
                         }
                     }
                 }
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     (if (settingsOnly) listOf("PDF", "JPG", "PNG") else listOf("PDF")).forEach {
                         value ->
@@ -187,6 +187,17 @@ fun ScanExportDialog(
                     }
                 }
 
+                TextButton(
+                    onClick = {
+                        options = ScanExportOptions()
+                        selectedPreset = "默认"
+                        notice = ""
+                        searchableTouched = true
+                    },
+                    modifier = Modifier.testTag("export-reset"),
+                ) {
+                    Text("恢复默认")
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         options.searchable && options.format == "PDF",
@@ -208,9 +219,9 @@ fun ScanExportDialog(
                         modifier = Modifier.testTag("export-ocr-ready"),
                     )
                 Text("纸张", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     listOf(
                             "Auto" to "匹配原图",
@@ -313,20 +324,7 @@ fun ScanExportDialog(
                 )
             }
         },
-        dismissButton = {
-            Row {
-                TextButton(
-                    onClick = {
-                        options = ScanExportOptions()
-                        selectedPreset = "默认"
-                        notice = ""
-                    }
-                ) {
-                    Text("恢复默认")
-                }
-                TextButton(onClick = onDismiss) { Text("取消") }
-            }
-        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
 
@@ -349,7 +347,7 @@ internal fun ExportImageControls(options: ScanExportOptions, onChange: (ScanExpo
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // A custom density chosen before (or in a saved preset) is shown and kept; it is not offered otherwise.
         val choices =
             if (options.resolution == "CUSTOM") exportResolutions + Triple("CUSTOM", "自定", "${options.dpi} dpi")
@@ -380,7 +378,7 @@ internal fun ExportImageControls(options: ScanExportOptions, onChange: (ScanExpo
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val qualityOn = !lossless && !png
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(95 to "最佳", 85 to "高", 70 to "标准", 50 to "小").forEach { (value, name) ->
             FilterChip(
                 selected = qualityOn && options.quality == value,

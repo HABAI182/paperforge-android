@@ -38,7 +38,7 @@ internal fun OutputResultDialog(
     var locations by remember { mutableStateOf(false) }
     val maxHeight = (LocalConfiguration.current.screenHeightDp * .86f).dp
     val stacked =
-        LocalDensity.current.fontScale > 1.4f || LocalConfiguration.current.screenWidthDp < 340
+        LocalDensity.current.fontScale >= 1.15f || LocalConfiguration.current.screenWidthDp < 340
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth(),
@@ -153,8 +153,8 @@ internal fun OutputResultDialog(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         action.label,
-                                        maxLines = 1,
-                                        softWrap = false,
+                                        maxLines = 2,
+                                        softWrap = true,
                                         style = MaterialTheme.typography.titleSmall,
                                     )
                                 }

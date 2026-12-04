@@ -49,11 +49,13 @@ class CapturePolishReviewTest {
 
     @Test
     fun resultActionsStaySymmetricAndTextFits() {
+        // 100 % keeps two columns; from 115 % the four actions stack so 分享 / 保存 never clip.
+        for (scale in listOf(1.0f, 1.15f, 1.3f)) {
         compose.activity.setContent {
             PaperForgeTheme {
                 val density = LocalDensity.current
                 // Fix the effective scale after the app's user multiplier, not before it.
-                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
                     OutputResultDialog(
                         "PDF 已生成",
                         "概率论 Week 7 课堂笔记.pdf",
@@ -86,8 +88,13 @@ class CapturePolishReviewTest {
             assertEquals(bounds[0].width, b.width, 1.1f)
             assertEquals(bounds[0].height, b.height, 1.1f)
         }
-        assertEquals(bounds[0].top, bounds[1].top, 1f)
-        assertEquals(bounds[2].top, bounds[3].top, 1f)
+        if (scale >= 1.15f)
+            // One full-width button per row, top to bottom in order.
+            bounds.zipWithNext { a, b -> assertTrue("not stacked at $scale: $a then $b", b.top >= a.bottom - 1f) }
+        else {
+            assertEquals(bounds[0].top, bounds[1].top, 1f)
+            assertEquals(bounds[2].top, bounds[3].top, 1f)
+        }
         for (label in listOf("分享", "保存", "预览", "打开")) {
             val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
@@ -99,7 +106,8 @@ class CapturePolishReviewTest {
         }
         compose.onNodeWithText("保存位置", substring = false).assertIsDisplayed()
         compose.onNodeWithText("保存时选择手机文件夹").assertIsDisplayed()
-        shot("result-130-percent.png")
+        shot("result-${Math.round(scale * 100)}-percent.png")
+        }
     }
 
     @Test

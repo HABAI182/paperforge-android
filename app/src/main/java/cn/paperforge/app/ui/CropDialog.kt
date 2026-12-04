@@ -356,16 +356,12 @@ fun CropDialog(
                         }
                         if (selected >= 0) {
                             val label = listOf("左上角", "右上角", "右下角", "左下角", "上边", "右边", "下边", "左边")[selected]
+                            Text("微调$label", style = MaterialTheme.typography.labelLarge)
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    "微调$label",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.weight(1f),
-                                )
                                 NudgeKey(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "${label}左移", "crop-nudge-left") {
                                     nudge(-1, 0, it)
                                 }
@@ -378,6 +374,7 @@ fun CropDialog(
                                 NudgeKey(Icons.AutoMirrored.Filled.KeyboardArrowRight, "${label}右移", "crop-nudge-right") {
                                     nudge(1, 0, it)
                                 }
+                                Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { selected = -1 }) { Text("完成") }
                             }
                         }

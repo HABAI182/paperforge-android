@@ -464,7 +464,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                     enabled = !checking,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(
                         onClick = {
                             try {
@@ -545,7 +545,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                             "${record.optLong("bytes") / 1024} / ${candidate.bytes / 1024} KB",
                             style = MaterialTheme.typography.labelMedium,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             when (state) {
                                 "READY" ->
                                     Button(
