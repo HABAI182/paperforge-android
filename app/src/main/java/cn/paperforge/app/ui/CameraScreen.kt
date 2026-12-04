@@ -1166,6 +1166,14 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                             }
                         }
                     }
+                    val outlineMotion = LocalPaperMotion.current
+                    val sureMix =
+                        androidx.compose.animation.core.animateFloatAsState(
+                            if (edgeSure) 1f else 0f,
+                            if (outlineMotion.reduced) androidx.compose.animation.core.snap()
+                            else androidx.compose.animation.core.tween(150),
+                            label = "outline-colour",
+                        )
                     if (UserSettings[SettingKeys.ShowOutline])
                         Canvas(Modifier.fillMaxSize()) {
                             drawn?.takeIf { it.size == 4 }?.let { points ->
@@ -1178,8 +1186,11 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
                                     }
                                 drawPath(
                                     path,
-                                    if (edgeSure) Color(0xFF86E5B8)
-                                    else Color.White.copy(alpha = .65f),
+                                    androidx.compose.ui.graphics.lerp(
+                                        Color.White.copy(alpha = .65f),
+                                        Color(0xFF86E5B8),
+                                        sureMix.value,
+                                    ),
                                     style = Stroke(3.dp.toPx()),
                                 )
                                 points.forEach {
@@ -1208,10 +1219,21 @@ fun CameraScreen(vm: MainViewModel, onImport: () -> Unit) {
             }
         },
         feedback = {
-            liveSpread?.takeIf { replacement == null && !keepFullFrame }?.let { live ->
-                SpreadPickChips(live, spreadChoice) { choice ->
-                    spreadChoice = choice
-                    spreadChoiceNow.set(choice)
+            val spreadShown = liveSpread?.takeIf { replacement == null && !keepFullFrame }
+            val spreadLast = remember { arrayOfNulls<cn.paperforge.app.model.SpreadPick.Live>(1) }
+            if (spreadShown != null) spreadLast[0] = spreadShown
+            val chipFade = if (LocalPaperMotion.current.reduced) 0 else 150
+            androidx.compose.animation.AnimatedVisibility(
+                visible = spreadShown != null,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(chipFade)),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(chipFade)),
+                label = "spread-chips",
+            ) {
+                (spreadShown ?: spreadLast[0])?.let { live ->
+                    SpreadPickChips(live, spreadChoice) { choice ->
+                        spreadChoice = choice
+                        spreadChoiceNow.set(choice)
+                    }
                 }
             }
             CaptureSavedFeedback(savedSerial, savedMessage)

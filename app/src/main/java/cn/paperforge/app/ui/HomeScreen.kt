@@ -1,6 +1,8 @@
 package cn.paperforge.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -361,10 +363,12 @@ fun HomeScreen(
             confirmButton = { TextButton(onClick = { moreHits = null }) { Text("关闭") } },
         )
     }
+    val selectionMotion = LocalPaperMotion.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (selecting) {
+            Crossfade(selecting, animationSpec = tween(selectionMotion.stateMs), label = "selection-bottom-bar") { selectingNow ->
+            if (selectingNow) {
                 Surface(tonalElevation = 4.dp) {
                     Row(
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
@@ -533,6 +537,7 @@ fun HomeScreen(
                             )
                         }
                 }
+            }
         },
     ) { rootPadding ->
         PaperRootPager(
@@ -563,7 +568,8 @@ fun HomeScreen(
             val inTrash = showTrash && tab == 1
             Scaffold(
                 topBar = {
-                    if (selecting)
+                    Crossfade(selecting, animationSpec = tween(selectionMotion.stateMs), label = "selection-top-bar") { selectingNow ->
+                    if (selectingNow)
                         TopAppBar(
                             title = { Text("已选 ${chosen.size} 项") },
                             navigationIcon = {
@@ -648,6 +654,7 @@ fun HomeScreen(
                                     }
                             },
                         )
+                    }
                 },
                 floatingActionButton = {
                     if (tab < 2 && !selecting && !inTrash) {

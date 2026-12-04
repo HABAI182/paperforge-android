@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,6 +82,16 @@ internal fun CaptureRecentPage(
     // While the page is still being finished, its look is not settled: the thumbnail shows the plain photo
     // cut along the page's outline, with a spinner, instead of a half-made page.
     val preview = pagePreview(if (finishing) page.copy(filter = "ORIGINAL") else page, 180)
+    val arrival = remember { androidx.compose.animation.core.Animatable(1f) }
+    val shownId = remember { arrayOf(page.id) }
+    val reduced = LocalPaperMotion.current.reduced
+    LaunchedEffect(page.id) {
+        if (shownId[0] == page.id) return@LaunchedEffect
+        shownId[0] = page.id
+        if (reduced) return@LaunchedEffect
+        arrival.snapTo(0f)
+        arrival.animateTo(1f, androidx.compose.animation.core.tween(180, easing = PaperMotionEase))
+    }
     Column(
         Modifier.width(76.dp).testTag("capture-recent-page"),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -91,6 +102,13 @@ internal fun CaptureRecentPage(
                 enabled = enabled,
                 shape = MaterialTheme.shapes.small,
                 color = Color.White,
+                modifier =
+                    Modifier.graphicsLayer {
+                        val t = arrival.value
+                        scaleX = .92f + .08f * t
+                        scaleY = .92f + .08f * t
+                        alpha = .35f + .65f * t
+                    },
             ) {
                 Box(Modifier.size(64.dp, 78.dp), contentAlignment = Alignment.Center) {
                     preview.bitmap?.let {
