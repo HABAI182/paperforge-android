@@ -101,7 +101,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             if (visible("OCR 识字 识别 校对 置信度 高亮 阈值 审核", "ocr")) {
                 PreferenceBlock("文字校对") {
-                    SettingSlider("低置信度高亮阈值", "ocrProofreadThreshold", .6f, .3f..0.9f, "%", 100f)
+                    SettingSlider("把可信度低于此值的文字标出待核对", "ocrProofreadThreshold", .6f, .3f..0.9f, "%", 100f)
                     Text(
                         "校对页把低于该值的行/词标为待核对，可「上一个/下一个」跳转。模型没有给出置信度的片段不会高亮。",
                         style = MaterialTheme.typography.bodySmall,
@@ -139,7 +139,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 ) {
                     Text("存储空间与缓存")
                 }
-            if (visible("扫描 取景 相机 自动 裁边 裁切 不裁切 全图 纸张 定位 AI 模型 MobileNet PageNet DocQuad 照片 纸框 显示 模糊 亮度 稳定 等待 分析 间隔 JPEG 画质", "scan")) {
+            if (visible("扫描 取景 相机 自动 裁边 裁切 不裁切 全图 纸张 定位 AI 模型 MobileNet PageNet DocQuad 照片 纸框 显示 模糊 亮度 稳定 等待 分析 间隔 JPEG 画质 取景框 平稳 换页 翻页 灵敏 清晰度 稳住 原图 智能识别 角点", "scan")) {
                 PreferenceBlock("扫描与拍摄") {
                     SettingChoices(
                         "纸张定位",
@@ -148,31 +148,97 @@ fun SettingsScreen(vm: MainViewModel) {
                         DetectorChoices.labels,
                         notes = DetectorChoices.notes,
                     )
-                    SettingSlider("纸框平滑程度", "outlineWeight", 3f, 1f..8f, "")
-                    SettingSlider("切换纸框确认帧数", "outlineSwitchFrames", 2f, 1f..6f, "帧")
-                    SettingToggle("默认自动拍摄", "autoShutter", false)
-                    SettingToggle("相似页翻动后重新自动拍摄", "turnRearm", true)
-                    SettingSlider("翻页动作灵敏阈值", "turnThreshold", .06f, .025f..0.2f, "%", 100f)
-                    SettingSlider("手动快门倒计时", "captureTimer", 0f, 0f..10f, "秒")
-                    SettingToggle("拍一页即进入编辑", "reviewAfterCapture", false)
-                    SettingToggle("扫描后自动轻量 AI 精修", "scanAiFinish", true)
+                    SettingSlider("取景框跟随平稳度", "outlineWeight", 3f, 1f..8f, "", hint = "越大越稳，跟手稍慢。")
+                    SettingSlider(
+                        "换页确认次数",
+                        "outlineSwitchFrames",
+                        2f,
+                        1f..6f,
+                        "次",
+                        hint = "画面换成另一页时，连续看到几次才切换；越大越不易误跳。",
+                    )
+                    SettingToggle("默认自动拍摄", "autoShutter", false, hint = "打开相机就是自动模式：纸张对准、拿稳后自动拍下。")
+                    SettingToggle(
+                        "翻页后自动拍下一页",
+                        "turnRearm",
+                        true,
+                        hint = "两页长得很像时，看到翻页动作也会再拍一次。",
+                    )
+                    SettingSlider("翻页检测灵敏度", "turnThreshold", .06f, .025f..0.2f, "%", 100f, hint = "越低越容易判断为翻了页。")
+                    SettingSlider("手动快门倒计时", "captureTimer", 0f, 0f..10f, "秒", hint = "按快门后等几秒再拍，0 为立即拍；可避免按键时手抖。")
+                    SettingToggle("拍一页即进入编辑", "reviewAfterCapture", false, hint = "每拍一页先去编辑查看；关闭时可连续拍多页。")
+                    SettingToggle(
+                        "扫描后自动轻量 AI 精修",
+                        "scanAiFinish",
+                        true,
+                        hint = "拍完用手机本机的小模型清理纸面；更强的修复可在编辑页运行。",
+                    )
                     SettingToggle("自动摆正方向（横拍、倒拍的页面转正，可再手动旋转）", "autoOrient", true)
                     SettingChoices(
                         "横线笔记纸面比例",
                         "flatPaper",
                         "ISO",
                         listOf("ISO" to "标准竖向纸面", "SOURCE" to "保持裁剪比例"),
+                        notes =
+                            mapOf(
+                                "ISO" to "按标准纸张的竖向比例输出，页面大小统一。",
+                                "SOURCE" to "按裁剪框本身的比例输出。",
+                            ),
                     )
-                    SettingToggle("照片沿用取景纸框", "lockCrop", true)
+                    SettingToggle(
+                        "拍照时直接用取景中的纸框",
+                        "lockCrop",
+                        true,
+                        hint = "关闭后，拍下的照片会重新找一次纸边。",
+                    )
                     SettingToggle("默认不裁切（拍照与导入保留全图，不找纸边，自动拍摄暂停）", "keepFullFrame", false)
-                    SettingToggle("显示纸边框", "showOutline", true)
-                    SettingToggle("自动拍摄检查模糊与亮度", "strictQuality", false)
-                    SettingSlider("自动拍摄最小纸张比例", "captureArea", 0.08f, 0.05f..0.4f, "%", 100f)
-                    SettingSlider("自动拍摄识边阈值", "captureConfidence", .60f, 0.45f..0.95f, "%", 100f)
-                    SettingSlider("稳定后拍摄等待", "stableMs", 600f, 300f..2000f, "ms")
-                    SettingSlider("两次自动拍摄最短间隔", "cooldownMs", 1500f, 800f..5000f, "ms")
-                    SettingSlider("取景分析间隔", "analysisMs", 160f, 100f..500f, "ms")
-                    SettingSlider("拍照 JPEG 画质", "cameraJpeg", 97f, 75f..100f, "")
+                    SettingToggle("显示纸边框", "showOutline", true, hint = "取景时在找到的纸张四周画出边框。")
+                    SettingToggle("自动拍摄检查模糊与亮度", "strictQuality", false, hint = "太糊、太暗或太亮时先不拍，等画面合格。")
+                    SettingSlider(
+                        "自动拍摄所需最小纸张大小",
+                        "captureArea",
+                        0.08f,
+                        0.05f..0.4f,
+                        "%",
+                        100f,
+                        hint = "纸张占画面不到这个比例时不自动拍；离得太远时会等你靠近。",
+                    )
+                    SettingSlider(
+                        "自动拍摄所需纸边清晰度",
+                        "captureConfidence",
+                        .60f,
+                        0.45f..0.95f,
+                        "%",
+                        100f,
+                        hint = "调高更少误拍，调低更快拍下。",
+                    )
+                    SettingSlider(
+                        "稳住后再等多久拍",
+                        "stableMs",
+                        600f,
+                        300f..2000f,
+                        "",
+                        hint = "手机拿稳后，再等这么久才自动拍。",
+                        display = ::seconds,
+                    )
+                    SettingSlider(
+                        "两次自动拍摄最短间隔",
+                        "cooldownMs",
+                        1500f,
+                        800f..5000f,
+                        "",
+                        hint = "拍完一页后至少隔这么久才拍下一页。",
+                        display = ::seconds,
+                    )
+                    SettingSlider("取景检测间隔", "analysisMs", 160f, 100f..500f, "毫秒", hint = "越短越跟手，也更耗电。")
+                    SettingSlider(
+                        "原图保存画质",
+                        "cameraJpeg",
+                        97f,
+                        75f..100f,
+                        "",
+                        hint = "相机原图的保存质量；越高越清晰，占用空间越大。",
+                    )
                     SettingToggle("使用手机自带拍照增强（HDR/夜景，手机支持时）", "cameraExtension", true)
                 }
             }
@@ -253,7 +319,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
             if (visible("导出 PDF 纸张 分辨率 画质 质量 图像 压缩 无损 DPI OCR 文字层 默认", "export")) {
                 PreferenceBlock("PDF导出") {
-                    SettingToggle("扫描导出默认附带文字层", "searchable", false)
+                    SettingToggle("导出 PDF 时默认让文字可搜索", "searchable", false)
                     SettingChoices(
                         "默认纸张",
                         "paper",
@@ -414,7 +480,7 @@ fun SettingsScreen(vm: MainViewModel) {
             title = { Text("恢复${sectionTitle}默认设置？") },
             text = { Text("只重置当前分组参数，文档和其它分组设置保留") },
             confirmButton = {
-                TextButton({
+                Button({
                     val keys =
                         when (section) {
                             "advanced" -> setOf("taskMemoryMB")
@@ -448,7 +514,7 @@ fun SettingsScreen(vm: MainViewModel) {
             title = { Text("恢复默认设置？") },
             text = { Text("重置扫描、导出、外观和快捷入口。文档、原图和隐私开关保留。") },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         UserSettings.reset()
                         reset = false
@@ -462,7 +528,13 @@ fun SettingsScreen(vm: MainViewModel) {
 }
 
 @Composable
-private fun SettingToggle(title: String, key: String, default: Boolean, enabled: Boolean = true) {
+private fun SettingToggle(
+    title: String,
+    key: String,
+    default: Boolean,
+    enabled: Boolean = true,
+    hint: String? = null,
+) {
     val revision by UserSettings.revision.collectAsState()
     val value =
         remember(revision) {
@@ -483,7 +555,16 @@ private fun SettingToggle(title: String, key: String, default: Boolean, enabled:
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            hint?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (value != (SettingKeys.all.find { it.name == key }?.default ?: default))
             IconButton({ UserSettings.resetKey(key) }, enabled = enabled) {
                 Icon(Icons.Default.RestartAlt, "重置$title")
@@ -548,6 +629,8 @@ private fun SettingSlider(
     range: ClosedFloatingPointRange<Float>,
     unit: String,
     multiplier: Float = 1f,
+    hint: String? = null,
+    display: ((Float) -> String)? = null,
 ) {
     val revision by UserSettings.revision.collectAsState()
     var pending by
@@ -567,7 +650,7 @@ private fun SettingSlider(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "$title · ${(pending*multiplier).toInt()} $unit",
+                "$title · ${display?.invoke(pending) ?: "${(pending * multiplier).toInt()} $unit"}",
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -583,20 +666,30 @@ private fun SettingSlider(
             valueRange = range,
             modifier = Modifier.semantics { contentDescription = title },
         )
+        hint?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
+/** 600 → "0.6 秒", 1500 → "1.5 秒": waits are read in seconds, not milliseconds. */
+internal fun seconds(ms: Float): String = "${String.format(java.util.Locale.ROOT, "%.1f", ms / 1000f)} 秒"
+
 /**
- * 纸张定位: the engines by the models and methods they really run. The stored values are unchanged, so a choice
- * made under the old names is kept.
+ * 纸张定位: plain names on the chips; the note under them names the model or method each one really runs. The stored
+ * values are unchanged, so a choice made under the old names is kept.
  */
 internal object DetectorChoices {
     val labels =
         listOf(
-            "PAGENET_V2" to "MobileNetV3 ×1.5（推荐）",
-            "HYBRID" to "PageNet（旧版）",
-            "STANDARD" to "传统边缘检测",
-            "INDEPENDENT" to "DocQuadNet + 边缘（试用）",
+            "PAGENET_V2" to "智能识别纸张（推荐）",
+            "HYBRID" to "旧版智能识别",
+            "STANDARD" to "只找边线（不用模型）",
+            "INDEPENDENT" to "角点识别（试用）",
         )
     val notes =
         mapOf(

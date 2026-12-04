@@ -96,7 +96,7 @@ class V2ReviewAcceptanceTest {
                 vm.screen.value = "settings"
             }
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("重置稳定后拍摄等待").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("重置稳住后再等多久拍").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(600f, UserSettings[SettingKeys.StableMs], 0f) }
             compose.onNodeWithText("恢复本页默认").performScrollTo().performClick()
             compose.onNodeWithText("恢复默认", substring = false).performClick()

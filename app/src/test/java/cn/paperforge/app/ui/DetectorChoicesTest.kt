@@ -22,12 +22,24 @@ class DetectorChoicesTest {
     }
 
     @Test
-    fun labelsNameTheRealModels() {
+    fun labelsArePlainAndNotesNameTheRealModels() {
         val labels = DetectorChoices.labels.toMap()
-        assertTrue(labels.getValue("PAGENET_V2").startsWith("MobileNetV3 ×1.5"))
-        assertTrue(labels.getValue("HYBRID").startsWith("PageNet"))
-        // The edge detector is classical, not a network: no model name is invented for it.
-        assertEquals("传统边缘检测", labels.getValue("STANDARD"))
-        assertTrue(labels.getValue("INDEPENDENT").startsWith("DocQuadNet"))
+        // Chips say what each choice does, without model jargon.
+        assertEquals("智能识别纸张（推荐）", labels.getValue("PAGENET_V2"))
+        assertEquals("旧版智能识别", labels.getValue("HYBRID"))
+        assertEquals("只找边线（不用模型）", labels.getValue("STANDARD"))
+        assertEquals("角点识别（试用）", labels.getValue("INDEPENDENT"))
+        labels.values.forEach { assertTrue(it, it.none { c -> c in 'A'..'Z' || c in 'a'..'z' }) }
+        // The note under the chips still names the model really run; the edge detector is classical, no model named.
+        assertTrue(DetectorChoices.notes.getValue("PAGENET_V2").contains("MobileNetV3 ×1.5"))
+        assertTrue(DetectorChoices.notes.getValue("HYBRID").contains("PageNet"))
+        assertTrue(DetectorChoices.notes.getValue("STANDARD").contains("OpenCV"))
+        assertTrue(DetectorChoices.notes.getValue("INDEPENDENT").contains("DocQuadNet"))
+    }
+
+    @Test
+    fun waitsReadInSeconds() {
+        assertEquals("0.6 秒", seconds(600f))
+        assertEquals("1.5 秒", seconds(1500f))
     }
 }

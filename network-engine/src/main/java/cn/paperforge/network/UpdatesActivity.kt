@@ -201,7 +201,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                             candidate != null -> "发现新版本 ${candidate.versionName}，可在下方下载更新。"
                             checked.candidates.isNotEmpty() ->
                                 "发现 ${checked.candidates.size} 个适用更新，可在下方选择。"
-                            checked.warnings.isNotEmpty() -> "已连接服务器，但适配信息未能完整核对，请查看说明。"
+                            checked.warnings.isNotEmpty() -> "已连接服务器，但兼容信息未能完整核对，请查看说明。"
                             checked.releases == 0 -> "已连接服务器，当前渠道尚无发布版本。"
                             else -> "当前已是最新版本"
                         }
@@ -386,7 +386,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                         prefs.store
                             .getString(
                                 "automaticUpdateStatus",
-                                if (automatic) "等待系统安排检查" else "自动更新已关闭",
+                                if (automatic) "等待下次自动检查（时间由系统安排）" else "自动更新已关闭",
                             )
                             .orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
@@ -439,6 +439,12 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                         )
                     }
                 }
+                if (channel != "stable")
+                    Text(
+                        "可能不稳定，仅供尝鲜",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
             if (configuration) {
                 OutlinedTextField(
                     token,
@@ -450,7 +456,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                     supportingText = {
                         Text(
                             credentialError
-                                ?: "GitHub fine-grained token：此仓库 Contents 只读。凭据加密保存在本机。"
+                                ?: "仅私有仓库需要：GitHub 只读访问令牌，加密保存在本机。"
                         )
                     },
                     visualTransformation = PasswordVisualTransformation(),
@@ -509,7 +515,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                     }
                 }
             }
-            if (records.isNotEmpty()) Text("下载与断点", style = MaterialTheme.typography.titleLarge)
+            if (records.isNotEmpty()) Text("下载", style = MaterialTheme.typography.titleLarge)
             records.forEach { record ->
                 val candidate = UpdateCandidate.decode(record.getJSONObject("candidate"))
                 val state = record.getString("state")
@@ -640,7 +646,7 @@ private fun UpdatesScreen(checkOnOpen: Boolean, onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         confirmCleanup = false
                         cleaning = true

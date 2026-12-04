@@ -197,7 +197,7 @@ fun ScanExportDialog(
                         enabled = options.format == "PDF",
                         modifier = Modifier.testTag("export-searchable"),
                     )
-                    Text(if (options.format == "PDF") "离线 OCR · 可搜索文字层" else "图片包不含可搜索文字层")
+                    Text(if (options.format == "PDF") "让 PDF 里的文字可搜索、可复制（手机本机识别）" else "图片包不含可搜索文字层")
                 }
                 if (!settingsOnly && options.format == "PDF" && ocrReady != null && ocrReady > 0)
                     Text(
@@ -292,7 +292,7 @@ fun ScanExportDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled =
                     (options.resolution != "CUSTOM" || dpiValid) &&
                         (settingsOnly || outputName.trim().removeSuffix(".pdf").isNotBlank()),
@@ -374,7 +374,7 @@ internal fun ExportImageControls(options: ScanExportOptions, onChange: (ScanExpo
         when {
             lossless -> "无损保存不做有损压缩，此项不适用。"
             png -> "PNG 图片包是无损编码，此项不适用。"
-            else -> "调整有损压缩程度，影响清晰度与文件大小；不改变像素尺寸。练习册页面以减少灰阶压缩，笔画边缘不起噪点；95 及以上为无损。"
+            else -> "数值越高越清晰、文件越大；不改变页面尺寸。"
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -386,7 +386,7 @@ internal fun ExportImageControls(options: ScanExportOptions, onChange: (ScanExpo
                 selected = qualityOn && options.quality == value,
                 onClick = { onChange(options.copy(quality = value)) },
                 enabled = qualityOn,
-                label = { Text("$name $value") },
+                label = { Text("$name · $value") },
             )
         }
     }
