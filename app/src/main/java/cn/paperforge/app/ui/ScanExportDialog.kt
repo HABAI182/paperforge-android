@@ -22,7 +22,10 @@ import cn.paperforge.app.data.ExportDestinations
 import cn.paperforge.app.data.SettingsProfiles
 import cn.paperforge.app.model.ScanExportOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -64,6 +67,7 @@ fun ScanExportDialog(
         if (allRecognised && !searchableTouched && options.format == "PDF") options = options.copy(searchable = true)
     }
     var outputName by rememberSaveable(title) { mutableStateOf(title.removeSuffix(".pdf")) }
+    val sizeEstimate = rememberExportSizeEstimate(vm, options, pages, enabled = !settingsOnly)
     // Custom DPI is no longer offered; old presets that had it were mapped to the nearest resolution.
     val dpiValid = true
     var presetName by rememberSaveable { mutableStateOf("") }
@@ -101,6 +105,17 @@ fun ScanExportDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text("默认沿用文档名称，可直接修改本次导出文件名", style = MaterialTheme.typography.bodySmall)
+                    if (sizeEstimate != "" && options.format == "PDF")
+                        Text(
+                            when {
+                                sizeEstimate == null -> "正在估算文件大小…"
+                                options.searchable -> "预计大小：$sizeEstimate（文字层另加少量）"
+                                else -> "预计大小：$sizeEstimate"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("export-size-estimate"),
+                        )
                 }
                 Box {
                     OutlinedButton(
@@ -395,6 +410,84 @@ internal fun ExportImageControls(options: ScanExportOptions, onChange: (ScanExpo
             }
             Switch(options.lossless, { onChange(options.copy(lossless = it)) }, modifier = Modifier.semantics { contentDescription = "无损保存" })
         }
+    }
+}
+
+/**
+ * 预计大小 for the dialog: null while counting, "" when there is nothing to show (settings only, no pages, the sample
+ * cannot be rendered), otherwise a label such as "约 3.4 MB". The sample page is rendered once, off the main thread, and
+ * only re-encoded when quality, resolution or lossless change; slider drags are debounced. The bitmap is released when
+ * the dialog closes.
+ */
+@Composable
+private fun rememberExportSizeEstimate(
+    vm: MainViewModel,
+    options: ScanExportOptions,
+    pages: Int,
+    enabled: Boolean,
+): String? {
+    val rows by vm.pages.collectAsState()
+    val sample = remember(rows) { cn.paperforge.app.pdf.ExportSizeEstimate.sample(rows) }
+    val holder = remember(sample?.id, sample?.revision) { EstimateSample() }
+    DisposableEffect(holder) { onDispose { holder.release() } }
+    val estimate by
+        produceState<String?>(null, enabled, sample, pages, options.quality, options.resolution, options.lossless) {
+            val page = sample
+            if (!enabled || page == null || pages <= 0) {
+                value = ""
+                return@produceState
+            }
+            value = null
+            delay(350)
+            value =
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                            holder.use { render ->
+                                cn.paperforge.app.pdf.ExportSizeEstimate.pageBytes(
+                                    page,
+                                    options.quality,
+                                    options.effectiveResolution,
+                                    options.lossless,
+                                ) {
+                                    render(page)
+                                }
+                            }
+                        }
+                        .getOrNull()
+                        ?.let { cn.paperforge.app.pdf.ExportSizeEstimate.label(cn.paperforge.app.pdf.ExportSizeEstimate.total(it, pages)) }
+                        ?: ""
+                }
+        }
+    return estimate
+}
+
+/** The rendered sample page, shared by successive estimates; one render at a time, recycled when the dialog closes. */
+private class EstimateSample {
+    private val lock = Mutex()
+    private var bitmap: android.graphics.Bitmap? = null
+    @Volatile private var released = false
+
+    suspend fun <T> use(block: ((cn.paperforge.app.data.PageRow) -> android.graphics.Bitmap?) -> T): T =
+        lock.withLock {
+            try {
+                block { page ->
+                    if (bitmap == null && !released) bitmap = cn.paperforge.app.pdf.ExportSizeEstimate.render(page)
+                    bitmap
+                }
+            } finally {
+                if (released) drop()
+            }
+        }
+
+    fun release() {
+        released = true
+        // A render in progress drops the bitmap itself when it finishes.
+        if (lock.tryLock()) try { drop() } finally { lock.unlock() }
+    }
+
+    private fun drop() {
+        bitmap?.recycle()
+        bitmap = null
     }
 }
 
