@@ -132,7 +132,7 @@ class PolishScreensUiTest {
         val names = compose.onAllNodesWithTag("ack-name", useUnmergedTree = true).fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("") { t -> t.text } }
         assertEquals(
-            listOf("ChatGPT", "DeepSeek", "Claude", "Gemini", "Oxygen Sleeping", "哦就是什么", "我本纯真呢", "斯帕克勒8", "挺山", "Stefzhao", "拙劣灬小丑", "bili_44196418074", "NKAN_", "xgybddchh"),
+            listOf("ChatGPT", "DeepSeek", "Claude", "Gemini", "Oxygen", "Sleeping", "哦就是什么", "我本纯真呢", "斯帕克勒8", "挺山", "Stefzhao", "拙劣灬小丑", "bili_44196418074", "NKAN_", "xgybddchh"),
             names,
         )
     }

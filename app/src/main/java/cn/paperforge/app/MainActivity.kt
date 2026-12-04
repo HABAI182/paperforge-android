@@ -986,7 +986,7 @@ class MainActivity : ComponentActivity() {
                                             this@MainActivity
                                         )
                                     )
-                                        "完整功能版 · 扫描、阅读与文件转换\n\nOffice、特殊格式和联网工具均已内置。文档、原图和编辑历史可完整备份。"
+                                        "完整功能版 · 扫描、阅读与文件转换。\n\n文档、原图和编辑历史可完整备份。"
                                     else
                                         "个人项目 · 扫描、阅读与文件转换\n\n扫描与 OCR 在手机运行。Office 与特殊格式使用可选本机引擎，文档、原图和编辑历史可完整备份。",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -1026,18 +1026,24 @@ class MainActivity : ComponentActivity() {
                                             this@MainActivity
                                         )
                                     )
-                                        "完整功能版：Office、特殊格式和联网工具已内置。扫描与文档处理在手机运行，联网功能按需开启。"
+                                        "Office、特殊格式和联网工具已内置；扫描在手机本机完成，联网功能按需开启。"
                                     else "安装可选联网工具后，可在手机内检查和下载更新。",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
                                 // Required attribution and optional thanks are separate pages.
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // FlowRow: a long label (English, large font) moves the whole button to the next
+                                // line instead of breaking the word inside a narrow pill.
+                                FlowRow(
+                                    Modifier.fillMaxWidth().testTag("about-pills"),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
                                     OutlinedButton(onClick = { showNotices = true }, modifier = Modifier.testTag("about-open-licenses")) {
-                                        Text(stringResource(R.string.about_licenses))
+                                        Text(stringResource(R.string.about_licenses), maxLines = 2, softWrap = true)
                                     }
                                     OutlinedButton(onClick = { showThanks = true }, modifier = Modifier.testTag("about-open-acknowledgments")) {
-                                        Text(stringResource(R.string.about_acknowledgments))
+                                        Text(stringResource(R.string.about_acknowledgments), maxLines = 2, softWrap = true)
                                     }
                                 }
                             }

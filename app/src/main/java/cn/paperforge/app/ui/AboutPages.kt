@@ -147,13 +147,14 @@ fun OpenSourceLicensesPage(onDismiss: () -> Unit) {
 
 /**
  * Optional thanks, kept apart from the legal attribution. Names are shown exactly as given (never translated); only the
- * headings follow the app's language. Listing implies no partnership, endorsement or authorship.
+ * headings follow the app's language. One entry per person: "Oxygen" and "Sleeping"
+ * are two different people. Listing implies no partnership, endorsement or authorship.
  */
 @Composable
 fun AcknowledgmentsPage(onDismiss: () -> Unit) {
     val ai = listOf("ChatGPT", "DeepSeek", "Claude", "Gemini")
     val community = listOf(
-        "Oxygen Sleeping", "哦就是什么", "我本纯真呢", "斯帕克勒8", "挺山", "Stefzhao", "拙劣灬小丑", "bili_44196418074", "NKAN_", "xgybddchh",
+        "Oxygen", "Sleeping", "哦就是什么", "我本纯真呢", "斯帕克勒8", "挺山", "Stefzhao", "拙劣灬小丑", "bili_44196418074", "NKAN_", "xgybddchh",
     )
     AboutSubPage(stringResource(R.string.about_acknowledgments), onDismiss) {
         LazyColumn(Modifier.fillMaxSize().testTag("about-acknowledgments"), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
