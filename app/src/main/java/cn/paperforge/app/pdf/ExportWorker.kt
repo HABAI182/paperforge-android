@@ -136,7 +136,7 @@ class ExportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                             pages.joinToString { "${it.id}:${it.revision}" },
                             data.getString("paper"),
                             data.getString("resolution"),
-                            data.getInt("quality", 90),
+                            data.getInt("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY),
                             data.getBoolean("lossless", false),
                             data.getBoolean("searchable", false),
                             if (data.getBoolean("searchable", false)) PdfTextLayer.VERSION else "",
@@ -169,7 +169,7 @@ class ExportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                         stage,
                         pageStages,
                         data.getString("paper") ?: "Auto",
-                        data.getInt("quality", 90),
+                        data.getInt("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY),
                         data.getBoolean("searchable", false),
                         data.getString("resolution") ?: "STANDARD",
                         engine,
@@ -197,7 +197,7 @@ class ExportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                         file,
                         "",
                         format.lowercase(java.util.Locale.ROOT),
-                        quality = data.getInt("quality", 90),
+                        quality = data.getInt("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY),
                         dpi =
                             cn.paperforge.app.imaging.ScanConfig.dpi(
                                 data.getString("resolution") ?: "STANDARD"

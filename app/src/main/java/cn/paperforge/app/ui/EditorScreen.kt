@@ -542,7 +542,14 @@ fun EditorScreen(vm: MainViewModel, onImport: () -> Unit) {
             dismissButton = { TextButton(onClick = { adjust = false }) { Text("取消") } },
         )
     }
-    if (export) ScanExportDialog(vm, name, pages.size, { export = false })
+    if (export) {
+        // Counted off the main thread: decoding every stored layout is too slow for a long document on open.
+        val ocrReady by
+            produceState<Int?>(null, pages) {
+                value = withContext(Dispatchers.Default) { pages.count(::ocrReusable) }
+            }
+        ScanExportDialog(vm, name, pages.size, { export = false }, ocrReady = ocrReady)
+    }
     if (more && active != null)
         EditorMoreSheet(
             active = active,

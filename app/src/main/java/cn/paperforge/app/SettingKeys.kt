@@ -119,7 +119,7 @@ object SettingKeys {
             setOf("ORIGINAL", "HIGH", "MEDIUM", "SMALL", "DRAFT", "STANDARD", "CUSTOM"),
         )
     val CustomDpi = SettingKey.Number("customDpi", 300f, 72f..600f)
-    val Quality = SettingKey.Number("quality", 85f, 30f..100f)
+    val Quality = SettingKey.Number("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY.toFloat(), 30f..100f)
     val LosslessImages = SettingKey.Bool("losslessImages", false)
     val Theme =
         SettingKey.Text(

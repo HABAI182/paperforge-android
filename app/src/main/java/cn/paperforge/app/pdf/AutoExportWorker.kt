@@ -106,7 +106,7 @@ class AutoExportWorker(context: Context, params: WorkerParameters) :
                             HistoryState.pages(snapshot.toString()),
                             source!!,
                             settings.optString("paper", "Auto"),
-                            settings.optInt("quality", 90),
+                            settings.optInt("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY),
                             applicationContext,
                             searchable,
                             resolution,
@@ -114,7 +114,7 @@ class AutoExportWorker(context: Context, params: WorkerParameters) :
                             // Rules saved before the export redesign had no switch: quality 100 meant lossless.
                             lossless =
                                 if (settings.has("losslessImages")) settings.optBoolean("losslessImages")
-                                else settings.optInt("quality", 90) >= 100,
+                                else settings.optInt("quality", cn.paperforge.app.model.ScanExportOptions.DEFAULT_QUALITY) >= 100,
                         ) { percent ->
                             DocumentJobs.progress(repo, job, percent / 2, "生成扫描 PDF")
                             setProgress(workDataOf("progress" to percent / 2))

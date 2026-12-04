@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +32,11 @@ fun ScanExportDialog(
     pages: Int,
     onDismiss: () -> Unit,
     settingsOnly: Boolean = false,
+    /**
+     * How many pages already carry recognised text that export reuses as is (see [ocrReusable]); null while it is still
+     * being counted. When it reaches [pages], the text layer is ticked: it adds no recognition time.
+     */
+    ocrReady: Int? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -51,6 +57,12 @@ fun ScanExportDialog(
                 }
             )
         }
+    // Pre-tick once, when the count arrives, unless the person already chose; their choice is never overridden.
+    var searchableTouched by rememberSaveable { mutableStateOf(false) }
+    val allRecognised = !settingsOnly && pages > 0 && ocrReady == pages
+    LaunchedEffect(allRecognised) {
+        if (allRecognised && !searchableTouched && options.format == "PDF") options = options.copy(searchable = true)
+    }
     var outputName by rememberSaveable(title) { mutableStateOf(title.removeSuffix(".pdf")) }
     // Custom DPI is no longer offered; old presets that had it were mapped to the nearest resolution.
     val dpiValid = true
@@ -163,11 +175,23 @@ fun ScanExportDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         options.searchable && options.format == "PDF",
-                        { options = options.copy(searchable = it) },
+                        {
+                            searchableTouched = true
+                            options = options.copy(searchable = it)
+                        },
                         enabled = options.format == "PDF",
+                        modifier = Modifier.testTag("export-searchable"),
                     )
                     Text(if (options.format == "PDF") "离线 OCR · 可搜索文字层" else "图片包不含可搜索文字层")
                 }
+                if (!settingsOnly && options.format == "PDF" && ocrReady != null && ocrReady > 0)
+                    Text(
+                        if (ocrReady == pages) "已识别 $ocrReady/$pages 页，导出时直接沿用识别结果"
+                        else "已识别 $ocrReady/$pages 页；其余页面导出时再识别",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("export-ocr-ready"),
+                    )
                 Text("纸张", style = MaterialTheme.typography.labelLarge)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -373,6 +397,15 @@ internal fun ExportImageControls(options: ScanExportOptions, onChange: (ScanExpo
         }
     }
 }
+
+/**
+ * True when export can reuse this page's stored recognition as is: the layout decodes and still belongs to the page's
+ * current revision and crop (the same test ExportWorker applies before it decides to run OCR again).
+ */
+internal fun ocrReusable(page: cn.paperforge.app.data.PageRow): Boolean =
+    page.ocrLayout?.let { json ->
+        runCatching { cn.paperforge.app.model.OcrLayout.decode(json).matches(page) }.getOrDefault(false)
+    } ?: false
 
 /** Value, name, and what it means in pixels. */
 internal val exportResolutions =

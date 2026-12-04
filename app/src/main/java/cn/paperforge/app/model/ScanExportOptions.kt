@@ -15,7 +15,7 @@ data class ScanExportOptions(
     val paper: String = "Auto",
     val resolution: String = "ORIGINAL",
     val dpi: Int = 300,
-    val quality: Int = 85,
+    val quality: Int = DEFAULT_QUALITY,
     val searchable: Boolean = false,
     val format: String = "PDF",
     val naming: String = "{title}",
@@ -59,6 +59,12 @@ data class ScanExportOptions(
     }
 
     companion object {
+        /**
+         * The one default JPEG quality for scan exports: the options model, the saved setting and every worker fallback
+         * (a queued job or an auto-export rule without the key) use it, so they cannot drift apart again.
+         */
+        const val DEFAULT_QUALITY = 85
+
         fun current() = decode(UserSettings.values(SettingsProfiles.keys(setOf("export"))))
 
         fun decode(j: JSONObject) =
@@ -67,13 +73,13 @@ data class ScanExportOptions(
                 // Presets saved before the redesign carry the old names; they keep their pixel size.
                 cn.paperforge.app.pdf.PdfImageSettings.normalize(j.optString("resolution", "ORIGINAL")),
                 j.optInt("customDpi", 300).coerceIn(72, 600),
-                j.optInt("quality", 85).coerceIn(30, 100),
+                j.optInt("quality", DEFAULT_QUALITY).coerceIn(30, 100),
                 j.optBoolean("searchable", false),
                 j.optString("exportFormat", "PDF"),
                 j.optString("exportNaming", "{title}"),
                 j.optString("exportDestination"),
                 // Old presets had no switch: quality 100 was 无损存档.
-                if (j.has("losslessImages")) j.optBoolean("losslessImages") else j.optInt("quality", 85) >= 100,
+                if (j.has("losslessImages")) j.optBoolean("losslessImages") else j.optInt("quality", DEFAULT_QUALITY) >= 100,
             )
     }
 }
