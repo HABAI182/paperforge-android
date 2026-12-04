@@ -139,7 +139,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 ) {
                     Text("存储空间与缓存")
                 }
-            if (visible("扫描 取景 相机 自动 裁边 裁切 不裁切 全图 纸张 定位 AI 模型 MobileNet PageNet DocQuad 照片 纸框 显示 模糊 亮度 稳定 等待 分析 间隔 JPEG 画质 取景框 平稳 换页 翻页 灵敏 清晰度 稳住 原图 智能识别 角点", "scan")) {
+            if (visible("扫描 取景 相机 自动 裁边 裁切 不裁切 全图 纸张 定位 AI 模型 MobileNet PageNet DocQuad 照片 纸框 显示 模糊 亮度 稳定 等待 分析 间隔 JPEG 画质 取景框 平稳 换页 翻页 灵敏 清晰度 稳住 原图 智能识别", "scan")) {
                 PreferenceBlock("扫描与拍摄") {
                     SettingChoices(
                         "纸张定位",
@@ -680,23 +680,19 @@ private fun SettingSlider(
 internal fun seconds(ms: Float): String = "${String.format(java.util.Locale.ROOT, "%.1f", ms / 1000f)} 秒"
 
 /**
- * 纸张定位: plain names on the chips; the note under them names the model or method each one really runs. The stored
- * values are unchanged, so a choice made under the old names is kept.
+ * 纸张定位: plain names on the chips; the note under them names the model each one really runs. The stored values are
+ * unchanged. 只找边线 (STANDARD) and 角点识别 (INDEPENDENT) are no longer offered; see [SettingKeys.Detector].
  */
 internal object DetectorChoices {
     val labels =
         listOf(
             "PAGENET_V2" to "智能识别纸张（推荐）",
             "HYBRID" to "旧版智能识别",
-            "STANDARD" to "只找边线（不用模型）",
-            "INDEPENDENT" to "角点识别（试用）",
         )
     val notes =
         mapOf(
             "PAGENET_V2" to
                 "默认。MobileNetV3 ×1.5 分割网络找出纸张，再按纸边和版面修正；网络没找到纸时改用 DocQuadNet 和边缘检测。",
             "HYBRID" to "上一代默认：PaperForge 自研的小型 PageNet 分割网络，后续修正步骤相同。",
-            "STANDARD" to "不用神经网络，只用 OpenCV 边缘与轮廓找四边形；背景杂乱时容易选错。",
-            "INDEPENDENT" to "DocQuadNet-256 角点网络（来自 MakeACopy）与边缘检测互相核对，两者不一致时取更可信的一方。",
         )
 }

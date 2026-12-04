@@ -110,6 +110,12 @@ object UserSettings {
         // above, not a choice. Manual once on upgrade; the 自动 chip turns it back on.
         if (!prefs.getBoolean("manualShutterDefaultV1", false))
             prefs.edit().putBoolean("autoShutter", false).putBoolean("manualShutterDefaultV1", true).apply()
+        // 只找边线 / 角点识别 are no longer offered: a stored choice of either (or any unknown value, which would
+        // otherwise silently run the old PageNet) becomes 智能识别纸张. Checked on every start, so nothing stale stays.
+        prefs.getString(SettingKeys.Detector.name, null)?.let { stored ->
+            val engine = SettingKeys.supportedDetector(stored)
+            if (engine != stored) prefs.edit().putString(SettingKeys.Detector.name, engine).apply()
+        }
     }
 
     private fun migrateWatermarkShortcut() {

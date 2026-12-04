@@ -37,7 +37,14 @@ object SettingKeys {
         // MobileNetV3 x1.5 (PAGENET_V2) is the default in this experimental build: on the held-out SmartDoc and
         // public photos it removed nearly all severe crop failures (89 -> 2, 15 -> 4) with the full crop pipeline;
         // see docs/development/DETECTION-NEXT-2026-11-13.md. PageNet stays selectable as HYBRID.
-        SettingKey.Text("detector", "PAGENET_V2", setOf("HYBRID", "STANDARD", "INDEPENDENT", "PAGENET_V2"))
+        // STANDARD (OpenCV edges only) and INDEPENDENT (DocQuad + edges) are no longer offered (v2.1.5): on real phone
+        // frames their confidence stayed at 0.55–0.69, under the viewfinder's 0.72 green bar, so the outline never
+        // turned green. Their code stays for tests and benchmarks (engineOverride); a stored choice moves to the
+        // default on start (see [supportedDetector]) and a settings file or preset carrying them is not applied.
+        SettingKey.Text("detector", "PAGENET_V2", setOf("HYBRID", "PAGENET_V2"))
+
+    /** The engine a stored 纸张定位 value runs from now on: an offered choice is kept, anything else is the default. */
+    fun supportedDetector(stored: String): String = if (stored in Detector.choices) stored else Detector.default
     val OutlineWeight = SettingKey.Number("outlineWeight", 3f, 1f..8f)
     val OutlineSwitchFrames = SettingKey.Number("outlineSwitchFrames", 2f, 1f..6f)
     val DewarpStrength = SettingKey.Number("dewarpStrength", 1f, 0f..1f)

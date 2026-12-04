@@ -10,15 +10,24 @@ class DetectorChoicesTest {
     private val key = SettingKeys.all.first { it.name == "detector" } as SettingKey.Text
 
     @Test
-    fun everyStoredValueKeepsAnOptionAndTheDefaultComesFirst() {
+    fun onlyTheTwoPageNetEnginesAreOfferedAndTheDefaultComesFirst() {
         val values = DetectorChoices.labels.map { it.first }
-        // Values are what users have stored; renaming the labels must not drop or change any of them.
-        assertEquals(setOf("PAGENET_V2", "HYBRID", "STANDARD", "INDEPENDENT"), values.toSet())
+        // 只找边线 (STANDARD) and 角点识别 (INDEPENDENT) never reached the green outline on real phone frames.
+        assertEquals(listOf("PAGENET_V2", "HYBRID"), values)
         assertEquals(key.choices, values.toSet())
-        assertEquals(values.size, values.toSet().size)
         assertEquals(key.default, values.first())
         assertTrue(DetectorChoices.labels.first().second.contains("推荐"))
         assertEquals(values.toSet(), DetectorChoices.notes.keys)
+    }
+
+    @Test
+    fun aStoredChoiceThatIsNoLongerOfferedMovesToTheDefault() {
+        assertEquals("PAGENET_V2", SettingKeys.supportedDetector("STANDARD"))
+        assertEquals("PAGENET_V2", SettingKeys.supportedDetector("INDEPENDENT"))
+        // An unknown value would otherwise run the old PageNet without saying so.
+        assertEquals("PAGENET_V2", SettingKeys.supportedDetector("SOMETHING_ELSE"))
+        assertEquals("PAGENET_V2", SettingKeys.supportedDetector("PAGENET_V2"))
+        assertEquals("HYBRID", SettingKeys.supportedDetector("HYBRID"))
     }
 
     @Test
@@ -27,14 +36,11 @@ class DetectorChoicesTest {
         // Chips say what each choice does, without model jargon.
         assertEquals("智能识别纸张（推荐）", labels.getValue("PAGENET_V2"))
         assertEquals("旧版智能识别", labels.getValue("HYBRID"))
-        assertEquals("只找边线（不用模型）", labels.getValue("STANDARD"))
-        assertEquals("角点识别（试用）", labels.getValue("INDEPENDENT"))
         labels.values.forEach { assertTrue(it, it.none { c -> c in 'A'..'Z' || c in 'a'..'z' }) }
-        // The note under the chips still names the model really run; the edge detector is classical, no model named.
+        // The note under the chips still names the model really run, including DocQuadNet as PageNet's fallback.
         assertTrue(DetectorChoices.notes.getValue("PAGENET_V2").contains("MobileNetV3 ×1.5"))
+        assertTrue(DetectorChoices.notes.getValue("PAGENET_V2").contains("DocQuadNet"))
         assertTrue(DetectorChoices.notes.getValue("HYBRID").contains("PageNet"))
-        assertTrue(DetectorChoices.notes.getValue("STANDARD").contains("OpenCV"))
-        assertTrue(DetectorChoices.notes.getValue("INDEPENDENT").contains("DocQuadNet"))
     }
 
     @Test
