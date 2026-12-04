@@ -4,6 +4,44 @@
 
 Notes for versions before 2.0.0 are in Chinese in [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.5 · 2026-12-04
+
+A maintenance release after 2.1.4 (internal build 20048) that tidies wording and layout and adds a few practical features. Install it over 2.1.4: documents, settings and backups are kept.
+
+### Upgrade note
+
+- Settings → 扫描与拍摄 → 纸张定位 now offers only 智能识别纸张（推荐） and 旧版智能识别. 只找边线 (edges only) and 角点识别 (corner model) rarely confirmed the page in a real phone's preview, so the outline almost never turned green; they are no longer offered. If you had chosen one of them, it becomes 智能识别纸张（推荐） on upgrade, and a settings file or preset that carries one of them no longer applies it.
+
+### Camera and editing
+
+- 添加页面 in the editor gains 在本页后插入拍摄: new shots go right after the current page instead of at the end. A run of shots is inserted in order; the camera title reads 插入新页 and a message says 已插入为第 N 页.
+- All 18 camera settings have plain names with a one-line hint (for example 稳住后再等多久拍 · 0.6 秒). The hints for 默认不裁切 and 默认自动拍摄 are clearer: with 默认自动拍摄 off, capture is manual (the default).
+- The paper-detection options have plain names; the model each one runs is named in the note below them.
+- The crop help says 纸角 (paper corner) instead of 角点.
+
+### Export
+
+- One default scan-export quality, 85, for the export dialog, the setting, manual exports and automatic exports. Export jobs and auto-export rules without a stored quality used 90; they now use 85 too. A quality you set yourself is kept.
+- When every page has been recognised and the result still matches the page, the export dialog ticks 文字层 for you and shows 已识别 N/N 页. A tick you set or cleared yourself is never changed back.
+- 预计大小 before exporting: an estimate of the PDF size at the current quality, resolution and lossless setting, updated as you change them, with 文字层另加少量 when the text layer is ticked.
+- The auto-export rule list shows the quality and text layer the export really uses.
+
+### Reading
+
+- 跳到页码 accepts a page label directly: iii, 标签：iii (Chinese full-width colon) and 标签:iii all work. Before, the full-width colon typed by a Chinese keyboard was not recognised.
+
+### Sharing and stability
+
+- Sharing a large PDF to PaperForge (watermark removal, compression) is processed in the background, so the app no longer freezes.
+
+### Interface
+
+- About: a long button label moves the whole button to the next line instead of squeezing it into a narrow multi-line button; a sentence repeating the status line is gone; Oxygen and Sleeping are credited as two separate people.
+- At 115 % and 130 % system font size, buttons in export, the result dialog, 检查更新 and the camera adjustments panel no longer crowd together or get cut off: the result dialog stacks its buttons from 1.15× font size, and option chips wrap.
+- 生成 PDF, 清理历史安装包 and the reset confirmations use filled primary buttons; corner rounding is consistent; the camera's 自动/手动, 不裁切 and 只要这一页/两页都要 share one button style.
+- Four short animations, each 250 ms or less: the outline changing colour, a new page thumbnail appearing, the multi-select bar switching, and the spread chips appearing. With system animations off or 减少动效 on, they switch instantly.
+- Plainer wording in export and 检查更新.
+
 ## 2.1.4 · 2026-12-03
 
 A maintenance release after 2.1.3 (internal build 20047) that improves shooting open books, how the outline follows the page, and cleanup of update downloads. Install it over 2.1.3: documents, settings and backups are kept.
